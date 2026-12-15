@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DC Circuit Design & Analysis Studio</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#080c14;
+  --fg:#e6edf7;
+  --mut:#94a3b8;
+  --card:rgba(19,26,38,0.82);
+  --card2:rgba(13,19,31,0.92);
+  --grid:rgba(148,163,184,0.18);
+  --dot-col:#364863;
+  --ink:#e2e8f0;
+  --acc:#38bdf8;
+  --acc-bright:#7dd3fc;
+  --acc-dim:rgba(56,189,248,0.15);
+  --run:#10b981;
+  --run-fg:#041f15;
+  --err:#fb7185;
+  --ok:#34d399;
+  --flow:#fbbf24;
+  --sw:#f472b6;
+  --isrc:#a78bfa;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%,rgba(56,189,248,0.16),transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 15%,rgba(99,102,241,0.12),transparent 60%),
+    linear-gradient(180deg,#0b1120 0%,var(--bg) 100%);
+  color:var(--fg);
+  font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  min-height:100vh;
+}
+main{max-width:1140px;margin:0 auto;padding:20px 16px 40px}
+
+/* ---------- Header & Luminous Main Headings ---------- */
+.hdr{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:14px;
+  padding-bottom:10px;
+  border-bottom:1px solid rgba(148,163,184,0.14);
+}
+h1{
+  font-size:24px;
+  font-weight:800;
+  letter-spacing:-0.025em;
+  margin:0;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  background:linear-gradient(110deg,#ffffff 0%,#bae6fd 45%,#38bdf8 80%,#818cf8 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  filter:drop-shadow(0 2px 14px rgba(56,189,248,0.25));
+}
+.badge{
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  padding:3px 10px;
+  border-radius:999px;
+  background:linear-gradient(135deg,rgba(56,189,248,0.2),rgba(99,102,241,0.2));
+  color:var(--acc-bright);
+  border:1px solid rgba(56,189,248,0.38);
+  box-shadow:0 0 14px rgba(56,189,248,0.18);
+  -webkit-text-fill-color:var(--acc-bright);
+}
+.presets{display:flex;align-items:center;gap:8px}
+select{
+  font:inherit;
+  font-size:13px;
+  color:var(--fg);
+  background:var(--card);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--grid);
+  border-radius:8px;
+  padding:6px 11px;
+  cursor:pointer;
+  transition:border-color .15s,box-shadow .15s;
+}
+select:hover,select:focus-visible{
+  border-color:var(--acc);
+  box-shadow:0 0 0 2px rgba(56,189,248,0.18);
+  outline:none;
+}
+
+/* ---------- Status Bar ---------- */
+.status-bar{
+  font-size:13px;
+  color:#cbd5e1;
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--grid);
+  border-radius:10px;
+  padding:8px 14px;
+  margin-bottom:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:9px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.05),0 4px 16px rgba(0,0,0,0.22);
+}
+.status-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.flow-badge{
+  font-size:11.5px;
+  font-weight:600;
+  padding:4px 10px;
+  border-radius:999px;
+  background:rgba(251,191,36,0.12);
+  border:1px solid rgba(251,191,36,0.34);
+  color:#fde68a;
+  display:none;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+}
+.flow-badge.show{display:inline-flex}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex-shrink:0;box-shadow:0 0 8px rgba(56,189,248,0.5)}
+.status-dot.live{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.status-dot.bad{background:var(--err);box-shadow:0 0 10px var(--err)}
+
+/* ---------- Glassmorphic Toolbar & Split Resistor Tool ---------- */
+.bar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--grid);
+  border-radius:11px;
+  padding:8px 10px;
+  margin-bottom:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.06),0 8px 24px rgba(0,0,0,0.32);
+}
+.split-tool{
+  display:inline-flex;
+  align-items:stretch;
+  border-radius:8px;
+}
+.split-tool>button:first-child{
+  border-top-right-radius:0;
+  border-bottom-right-radius:0;
+  border-right:none;
+}
+.split-tool>select{
+  font-size:12px;
+  font-weight:600;
+  padding:5px 8px;
+  border-top-left-radius:0;
+  border-bottom-left-radius:0;
+  border-color:rgba(148,163,184,0.2);
+  background:rgba(15,23,42,0.92);
+  color:#bae6fd;
+}
+.split-tool.active>select{
+  border-color:var(--acc);
+  background:rgba(56,189,248,0.16);
+}
+.sep{width:1px;height:22px;background:rgba(148,163,184,0.18);margin:0 3px}
+button{
+  font:inherit;
+  font-size:13px;
+  font-weight:500;
+  color:var(--fg);
+  background:var(--card2);
+  border:1px solid rgba(148,163,184,0.2);
+  border-radius:8px;
+  padding:6px 11px;
+  cursor:pointer;
+  transition:all .15s ease;
+  white-space:nowrap;
+}
+button:hover:not(:disabled){
+  border-color:rgba(56,189,248,0.45);
+  background:rgba(30,41,59,0.9);
+  transform:translateY(-0.5px);
+}
+button:disabled{opacity:0.4;cursor:not-allowed}
+button.on{
+  border-color:var(--acc);
+  background:var(--acc-dim);
+  color:var(--acc-bright);
+  box-shadow:0 0 0 1px rgba(56,189,248,0.25),0 2px 10px rgba(56,189,248,0.15);
+}
+button.danger:hover:not(:disabled){
+  border-color:rgba(251,113,133,0.55);
+  color:var(--err);
+  background:rgba(251,113,133,0.1);
+}
+button.run{
+  background:linear-gradient(135deg,#10b981,#059669);
+  border-color:#10b981;
+  color:var(--run-fg);
+  font-weight:700;
+  margin-left:auto;
+  padding:6px 16px;
+  box-shadow:0 2px 12px rgba(16,185,129,0.32);
+}
+button.run:hover{background:linear-gradient(135deg,#34d399,#10b981);border-color:#34d399}
+button.run.running{
+  background:linear-gradient(135deg,#38bdf8,#0284c7);
+  border-color:#38bdf8;
+  color:#041522;
+  box-shadow:0 2px 12px rgba(56,189,248,0.35);
+}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ---------- Schematic Board ---------- */
+.board{
+  background:radial-gradient(circle at 50% 50%,#11192a 0%,#0b111e 100%);
+  border:1px solid rgba(56,189,248,0.22);
+  border-radius:14px;
+  overflow:hidden;
+  box-shadow:inset 0 2px 14px rgba(0,0,0,0.55),0 12px 32px rgba(0,0,0,0.45);
+  position:relative;
+}
+svg{display:block;width:100%;height:auto;user-select:none}
+svg line,svg rect,svg polyline,svg circle.body,svg polygon.i-arrow{stroke:var(--ink);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg rect.r,svg circle.body{fill:#131c2e}
+svg line.i-shaft{stroke:var(--isrc);stroke-width:2.4}
+svg polygon.i-arrow{fill:var(--isrc);stroke:var(--isrc);stroke-width:1}
+svg text{fill:var(--ink);font:12px ui-sans-serif,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+svg text.pol{font-weight:700;font-size:13px;fill:var(--acc-bright)}
+svg text.lbl{fill:#e2e8f0;font-weight:500;paint-order:stroke fill;stroke:#0b111e;stroke-width:5px;stroke-linejoin:round}
+svg text.live-i{fill:var(--flow);font-weight:600;font-size:11px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px;stroke-linejoin:round}
+svg text.nv{fill:var(--ok);font-weight:700;font-size:12px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px;stroke-linejoin:round}
+.sw-arm{stroke:var(--sw)!important;stroke-width:2.6!important}
+.sw-badge{fill:var(--sw);font-weight:700;font-size:11px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px}
+.sel line:not(.hit),.sel rect,.sel polyline,.sel circle.body{stroke:var(--acc-bright)!important}
+.sel line.i-shaft{stroke:var(--acc-bright)!important}
+.sel polygon.i-arrow{fill:var(--acc-bright)!important;stroke:var(--acc-bright)!important}
+.sel text.lbl{fill:var(--acc-bright)}
+svg line.hit{stroke:transparent;stroke-width:20;cursor:grab}
+.dragging svg line.hit{cursor:grabbing}
+.dragging .sel line:not(.hit),.dragging .sel rect,.dragging .sel polyline,.dragging .sel circle.body{stroke:var(--acc-bright)!important}
+.ep-handle{fill:#0b111e;stroke:var(--acc-bright);stroke-width:2.2;cursor:move;transition:r .1s,fill .1s}
+.ep-handle:hover{fill:var(--acc-bright);r:6}
+.dot{fill:var(--dot-col);stroke:none;transition:fill .12s}
+.dot.snap-hi{fill:var(--flow)!important}
+.flow{fill:var(--flow);stroke:#0b111e;stroke-width:0.8;pointer-events:none;filter:drop-shadow(0 0 5px rgba(251,191,36,0.85))}
+.flow-chevron{fill:none;stroke:var(--flow);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;opacity:0.9}
+.pth{fill:transparent;stroke:none;cursor:crosshair}
+.edit .pth{pointer-events:none}.place .hit,.place .gh,.place .ep-handle{pointer-events:none}
+.gh{fill:transparent;stroke:none;cursor:grab}
+
+/* ---------- Info Cards & Section Headings ---------- */
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:15px;margin-top:16px}
+.card{
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--grid);
+  border-radius:12px;
+  padding:15px 18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.06),0 8px 24px rgba(0,0,0,0.26);
+}
+.card h2{
+  font-size:12.5px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:#93c5fd;
+  margin:0 0 12px;
+  padding-bottom:8px;
+  border-bottom:1px solid rgba(148,163,184,0.14);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  position:relative;
+  padding-left:11px;
+}
+.card h2::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:2px;
+  bottom:10px;
+  width:3.5px;
+  border-radius:3px;
+  background:linear-gradient(180deg,#38bdf8,#818cf8);
+  box-shadow:0 0 8px rgba(56,189,248,0.55);
+}
+.card h2.part-title{
+  color:#e0f2fe;
+  font-size:15.5px;
+  text-transform:none;
+  letter-spacing:-0.01em;
+}
+.card h2.part-title::before{
+  background:linear-gradient(180deg,#34d399,#38bdf8);
+  box-shadow:0 0 8px rgba(52,211,153,0.55);
+}
+.prop-grid{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{font-size:12px;color:var(--mut);font-weight:500;display:block}
+input{
+  font:inherit;
+  font-size:13.5px;
+  width:8.5em;
+  margin-top:5px;
+  padding:6px 10px;
+  color:var(--fg);
+  background:var(--card2);
+  border:1px solid rgba(148,163,184,0.22);
+  border-radius:7px;
+  transition:border-color .15s,box-shadow .15s;
+}
+input:hover{border-color:rgba(56,189,248,0.45)}
+.mut{color:var(--mut);margin:0;font-size:13px}
+.btn-sm{padding:5px 10px;font-size:12.5px}
+
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#93c5fd;font-weight:600;padding:4px 8px 6px 0;border-bottom:1px solid rgba(148,163,184,0.18);text-align:left}
+td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid rgba(148,163,184,0.1)}
+tr:last-child td{border-bottom:none}
+td.num{color:var(--ok);font-weight:600}
+td.pwr{color:var(--flow);font-weight:600}
+td.neg{color:var(--acc-bright)}
+.err{color:var(--err);font-weight:600;background:rgba(251,113,133,0.1);border:1px solid rgba(251,113,133,0.3);padding:9px 12px;border-radius:8px;margin:0;font-size:13px}
+.summary-pill{display:inline-block;padding:2px 9px;border-radius:6px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.28);color:var(--flow);font-size:11.5px;font-weight:700}
+
+/* ---------- Print Stylesheet (Ink-Friendly Schematic & Report) ---------- */
+@media print{
+  :root{
+    color-scheme:light;
+    padding:0;
+  }
+  @page{
+    size:auto;
+    margin:12mm;
+  }
+  body{
+    background:#ffffff !important;
+    color:#0f172a !important;
+    min-height:auto;
+  }
+  main{
+    max-width:100%;
+    padding:0;
+  }
+  .hdr{
+    border-bottom:2px solid #0f172a !important;
+    padding-bottom:6px;
+    margin-bottom:10px;
+  }
+  h1{
+    font-size:18px;
+    background:none !important;
+    -webkit-background-clip:border-box !important;
+    background-clip:border-box !important;
+    color:#0f172a !important;
+    filter:none !important;
+  }
+  .badge{
+    background:#f1f5f9 !important;
+    color:#0f172a !important;
+    -webkit-text-fill-color:#0f172a !important;
+    border:1px solid #94a3b8 !important;
+    box-shadow:none !important;
+  }
+  /* Hide interactive controls, presets, status bar, and properties editor */
+  .presets,
+  .status-bar,
+  .bar,
+  .ep-handle,.pth,.hit,.gh,.flow,.flow-chevron{
+    display:none !important;
+  }
+  .board{
+    background:#ffffff !important;
+    border:1.5px solid #334155 !important;
+    box-shadow:none !important;
+    border-radius:6px;
+    break-inside:avoid;
+  }
+  /* Crisp, high-contrast schematic ink styling */
+  svg line,svg rect,svg polyline,svg circle.body,svg polygon.i-arrow{
+    stroke:#0f172a !important;
+    stroke-width:2.2 !important;
+  }
+  svg rect.r,svg circle.body{
+    fill:#ffffff !important;
+  }
+  svg line.i-shaft{
+    stroke:#5b21b6 !important;
+  }
+  svg polygon.i-arrow{
+    fill:#5b21b6 !important;
+    stroke:#5b21b6 !important;
+  }
+  .sw-arm{
+    stroke:#be185d !important;
+  }
+  svg text{
+    fill:#0f172a !important;
+  }
+  svg text.pol{
+    fill:#0369a1 !important;
+  }
+  svg text.lbl,
+  svg text.sw-badge,
+  svg text.live-i,
+  svg text.nv{
+    stroke:#ffffff !important;
+    paint-order:stroke fill;
+  }
+  svg text.lbl{
+    fill:#0f172a !important;
+  }
+  svg text.sw-badge{
+    fill:#be185d !important;
+  }
+  svg text.live-i{
+    fill:#b45309 !important;
+  }
+  svg text.nv{
+    fill:#047857 !important;
+  }
+  .dot{
+    fill:#94a3b8 !important;
+  }
+  /* Hide selection highlights, interactive handles, hitboxes, and animated dots */
+  .sel line:not(.hit),.sel rect,.sel polyline,.sel circle.body{
+    stroke:#0f172a !important;
+  }
+  .sel line.i-shaft{
+    stroke:#5b21b6 !important;
+  }
+  .sel polygon.i-arrow{
+    fill:#5b21b6 !important;
+    stroke:#5b21b6 !important;
+  }
+  .sel text.lbl{
+    fill:#0f172a !important;
+  }
+  .ep-handle,.pth,.hit,.gh,.flow{
+    display:none !important;
+  }
+  /* Format analysis tables cleanly side by side */
+  .info{
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-top:12px;
+  }
+  .card{
+    background:#ffffff !important;
+    backdrop-filter:none !important;
+    border:1px solid #cbd5e1 !important;
+    box-shadow:none !important;
+    border-radius:6px;
+    padding:10px 12px;
+    break-inside:avoid;
+  }
+  .card h2{
+    color:#0f172a !important;
+    border-bottom:1px solid #cbd5e1 !important;
+  }
+  .card h2::before{
+    background:#0f172a !important;
+    box-shadow:none !important;
+  }
+  th{
+    color:#334155 !important;
+    border-bottom:1px solid #94a3b8 !important;
+  }
+  td{
+    color:#0f172a !important;
+    border-bottom:1px solid #e2e8f0 !important;
+  }
+  td.num{color:#047857 !important}
+  td.pwr{color:#b45309 !important}
+  td.neg{color:#0369a1 !important}
+  .mut{color:#475569 !important}
+  .summary-pill{
+    background:#f1f5f9 !important;
+    border:1px solid #94a3b8 !important;
+    color:#0f172a !important;
+  }
+}
+
+.quick-builder{background:linear-gradient(135deg,rgba(14,165,233,.13),rgba(99,102,241,.10));border:1px solid rgba(56,189,248,.3);border-radius:14px;padding:14px;margin:0 0 14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.quick-builder h2{font-size:17px;margin:0 0 4px;color:#bae6fd}
+.quick-builder p{margin:0 0 12px;color:var(--mut);font-size:12px}
+.quick-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:end}
+.quick-controls label{display:grid;gap:5px;color:#cbd5e1;font-size:12px;font-weight:650}
+.quick-controls input,.quick-controls select{width:100%;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.28);background:#0d1728;color:var(--fg);font:inherit}
+.quick-controls button{min-height:39px;background:linear-gradient(135deg,#0ea5e9,#2563eb);border:0;font-weight:750}
+.quick-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.quick-values label{display:grid;gap:4px;font-size:11px;color:#cbd5e1}
+.quick-values input{width:100%;padding:8px;border:1px solid rgba(148,163,184,.28);border-radius:8px;background:#0d1728;color:var(--fg);font:inherit}
+@media(max-width:520px){.quick-values{grid-template-columns:1fr 1fr}.quick-builder{padding:11px}}
+
+</style>
+</head>
+<body>
+<main>
+<div class="hdr">
+  <h1>DC Circuit Design &amp; Analysis Studio <span class="badge">MNA Nodal Solver</span></h1>
+  <div class="presets">
+    <label for="preset-sel" style="margin:0">Course Circuits:</label>
+    <select id="preset-sel" aria-label="Load course circuit">
+      <option value="">-- Choose Example --</option>
+      <option value="divider">1. Voltage Divider &amp; Switch</option>
+      <option value="parallel">2. Parallel Branches (KCL)</option>
+      <option value="bridge">3. Wheatstone Bridge</option>
+      <option value="super">4. Dual-Source Superposition</option>
+      <option value="norton">5. Current Source &amp; Norton/Divider</option>
+      <option value="battery">6. Real Battery (Internal Resistance)</option>
+    </select>
+  </div>
+</div>
+<div class="status-bar">
+  <div class="status-left"><span class="status-dot" id="sdot"></span><span id="status"></span></div>
+  <span class="flow-badge" id="flow-badge" title="Moving dots and chevrons show Conventional Current (+ to −)">● Conventional Current (+ → −)</span>
+</div>
+
+
+<section class="quick-builder" aria-label="Easy circuit builder">
+  <h2>⚡ Easy Circuit Builder</h2>
+  <p>Choose your battery voltage, select resistor values, and press Build. The circuit is drawn and connected automatically.</p>
+  <div class="quick-controls">
+    <label>Battery voltage (V)
+      <input id="quick-voltage" type="number" min="0.01" step="any" value="12">
+    </label>
+    <label>Circuit connection
+      <select id="quick-topology">
+        <option value="series">Series (one path)</option>
+        <option value="parallel">Parallel (same voltage)</option>
+      </select>
+    </label>
+    <label>Number of resistors
+      <select id="quick-count">
+        <option value="1">1 resistor</option><option value="2" selected>2 resistors</option><option value="3">3 resistors</option>
+      </select>
+    </label>
+    <label>&nbsp;
+      <button id="quick-build" type="button">Build My Circuit</button>
+    </label>
+  </div>
+  <div class="quick-values">
+    <label>Resistor 1 (Ω)<input id="quick-r1" type="number" min="0.001" step="any" value="1000"></label>
+    <label>Resistor 2 (Ω)<input id="quick-r2" type="number" min="0.001" step="any" value="2000"></label>
+    <label>Resistor 3 (Ω)<input id="quick-r3" type="number" min="0.001" step="any" value="3000"></label>
+  </div>
+</section>
+
+<div class="bar" id="bar">
+ <button data-tool="sel" title="Select, edit, or flip switches (1)">Select</button>
+ <span class="sep"></span>
+ <span class="split-tool" id="src-group">
+   <button data-tool="SRC" id="src-btn" title="Place DC Source (2)">Source</button>
+   <select id="src-style" title="Choose Source Type: DC Voltage (V) or DC Current (I)" aria-label="Source type">
+     <option value="V">⚡ Voltage (V)</option>
+     <option value="I">➔ Current (I)</option>
+   </select>
+ </span>
+ <span class="split-tool" id="res-group">
+   <button data-tool="R" id="res-btn" title="Place Resistor (3)">Resistor</button>
+   <select id="res-style" title="Choose Resistor Symbol Style: Box (IEC) or Zigzag (IEEE)" aria-label="Resistor symbol style">
+     <option value="box">▭ Box (IEC)</option>
+     <option value="zigzag">⌇ Zigzag (IEEE)</option>
+   </select>
+ </span>
+ <button data-tool="W" title="Place Ideal Wire (4)">Wire</button>
+ <button data-tool="S" title="Place SPST Switch (5)">Switch</button>
+ <button data-tool="G" title="Toggle Ground Reference (6)">Ground</button>
+ <span class="sep"></span>
+ <button id="rot" title="Rotate selected part 90° clockwise through all 4 directions (R)">Rotate 90° ↻</button>
+ <button data-tool="del" class="danger" title="Delete part or ground (7)">Delete</button>
+ <button id="undo" title="Undo last change (Ctrl+Z)">Undo</button>
+ <button id="clear" class="danger">Clear</button>
+ <span class="sep"></span>
+ <button id="save" title="Download JSON (Ctrl+S)">Save</button>
+ <button id="load" title="Load JSON">Load</button>
+ <button id="export-png" title="Download PNG schematic">Export PNG</button>
+ <button id="print-btn" title="Print schematic and results (Ctrl+P)">Print</button>
+ <button class="run" id="run">▶ Run</button>
+ <input type="file" id="file-in" accept=".json,application/json" style="display:none">
+</div>
+
+<div class="board"><svg id="svg" viewBox="0 0 760 410" aria-label="Circuit grid"></svg></div>
+
+<div class="info">
+ <div class="card" id="props"></div>
+ <div class="card" id="out"><h2>Node Voltages &amp; Currents</h2><p class="mut">Press <strong>Run</strong> to solve. Click any switch while running to flip it live.</p></div>
+ <div class="card" id="pwr-card"><h2>Power Balance Table</h2><p class="mut">Run the simulation to inspect power delivered vs. dissipated (P = V·I).</p></div>
+</div>
+</main>
+
+<script>
+/* ---------- 1. State & History ---------- */
+const S=50,COLS=15,ROWS=8,M=30;
+let tool='sel',pending=null,sel=null,running=false,result=null,errMsg='',infoMsg='',resStyle='box',srcType='V';
+let comps=[
+  {id:'V1',t:'V',a:'2,2',b:'2,5',v:12},
+  {id:'SW1',t:'S',a:'2,2',b:'5,2',v:0,closed:true},
+  {id:'R1',t:'R',a:'5,2',b:'9,2',v:1000,sym:'box'},
+  {id:'R2',t:'R',a:'9,2',b:'9,5',v:2000,sym:'box'},
+  {id:'W1',t:'W',a:'9,5',b:'2,5',v:0}
+];
+let grounds=new Set(['2,5']);
+const count={V:2,I:1,R:3,W:2,S:2};
+const undoStack=[];
+
+const px=k=>{const [x,y]=k.split(',').map(Number);return [M+x*S,M+y*S]};
+const ptKey=(x,y)=>x+','+y;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function pushUndo(){
+  undoStack.push(JSON.stringify({comps,grounds:[...grounds],count,sel,resStyle,srcType}));
+  if(undoStack.length>40)undoStack.shift();
+}
+function undo(){
+  if(!undoStack.length)return;
+  const snap=JSON.parse(undoStack.pop());
+  comps=snap.comps;
+  grounds=new Set(snap.grounds);
+  Object.assign(count,snap.count);
+  sel=snap.sel;
+  if(snap.resStyle)resStyle=snap.resStyle;
+  if(snap.srcType)srcType=snap.srcType;
+  pending=null;
+  infoMsg='Undid last action.';
+  recompute();
+}
+
+/* ---------- Course Circuit Presets ---------- */
+const PRESETS={
+  divider:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,5',v:12},
+      {id:'SW1',t:'S',a:'2,2',b:'5,2',v:0,closed:true},
+      {id:'R1',t:'R',a:'5,2',b:'9,2',v:1000},
+      {id:'R2',t:'R',a:'9,2',b:'9,5',v:2000},
+      {id:'W1',t:'W',a:'9,5',b:'2,5',v:0}
+    ],
+    grounds:['2,5']
+  },
+  parallel:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,6',v:9},
+      {id:'W1',t:'W',a:'2,2',b:'5,2',v:0},
+      {id:'W2',t:'W',a:'5,2',b:'8,2',v:0},
+      {id:'R1',t:'R',a:'5,2',b:'5,6',v:300},
+      {id:'SW1',t:'S',a:'8,2',b:'8,4',v:0,closed:true},
+      {id:'R2',t:'R',a:'8,4',b:'8,6',v:600},
+      {id:'W3',t:'W',a:'8,6',b:'5,6',v:0},
+      {id:'W4',t:'W',a:'5,6',b:'2,6',v:0}
+    ],
+    grounds:['2,6']
+  },
+  bridge:{
+    comps:[
+      {id:'V1',t:'V',a:'2,1',b:'2,6',v:10},
+      {id:'W1',t:'W',a:'2,1',b:'7,1',v:0},
+      {id:'R1',t:'R',a:'7,1',b:'5,3',v:1000},
+      {id:'R2',t:'R',a:'7,1',b:'9,3',v:2000},
+      {id:'R3',t:'R',a:'5,3',b:'7,5',v:1500},
+      {id:'R4',t:'R',a:'9,3',b:'7,5',v:3000},
+      {id:'SW1',t:'S',a:'5,3',b:'7,3',v:0,closed:true},
+      {id:'R5',t:'R',a:'7,3',b:'9,3',v:500},
+      {id:'W2',t:'W',a:'7,5',b:'7,6',v:0},
+      {id:'W3',t:'W',a:'7,6',b:'2,6',v:0}
+    ],
+    grounds:['2,6']
+  },
+  super:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,5',v:15},
+      {id:'R1',t:'R',a:'2,2',b:'6,2',v:1000},
+      {id:'R2',t:'R',a:'6,2',b:'6,5',v:2000},
+      {id:'R3',t:'R',a:'6,2',b:'10,2',v:1000},
+      {id:'V2',t:'V',a:'10,2',b:'10,5',v:5},
+      {id:'W1',t:'W',a:'2,5',b:'6,5',v:0},
+      {id:'W2',t:'W',a:'6,5',b:'10,5',v:0}
+    ],
+    grounds:['6,5']
+  },
+  battery:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,6',v:12,rs:2},
+      {id:'R1',t:'R',a:'2,2',b:'8,2',v:100},
+      {id:'R2',t:'R',a:'8,2',b:'8,6',v:900},
+      {id:'W1',t:'W',a:'8,6',b:'2,6',v:0}
+    ],
+    grounds:['2,6']
+  },
+  norton:{
+    comps:[
+      {id:'I1',t:'I',a:'2,6',b:'2,2',v:0.02},
+      {id:'W1',t:'W',a:'2,2',b:'6,2',v:0},
+      {id:'R1',t:'R',a:'6,2',b:'6,6',v:1000},
+      {id:'SW1',t:'S',a:'6,2',b:'9,2',v:0,closed:true},
+      {id:'R2',t:'R',a:'9,2',b:'9,6',v:1000},
+      {id:'W2',t:'W',a:'9,6',b:'6,6',v:0},
+      {id:'W3',t:'W',a:'6,6',b:'2,6',v:0}
+    ],
+    grounds:['2,6']
+  }
+};
+
+/* ---------- Helpers ---------- */
+function parseVal(s){
+  const m=/^\s*(-?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*([kKMmuµ]?)\s*(?:V|A|Ω)?\s*$/.exec(s);
+  if(!m)return null;
+  return parseFloat(m[1])*({k:1e3,K:1e3,M:1e6,m:1e-3,u:1e-6,'µ':1e-6}[m[2]]||1);
+}
+function fmt(x,u){
+  if(Math.abs(x)<1e-12)return '0 '+u;
+  for(const [s,q] of [[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ']])
+    if(Math.abs(x)>=s*0.9995)return (+(x/s).toPrecision(4))+' '+q+u;
+  return x.toExponential(2)+' '+u;
+}
+function nextId(t){
+  const prefix=t==='S'?'SW':t;
+  while(comps.some(c=>c.id===prefix+count[t]))count[t]++;
+  return prefix+count[t]++;
+}
+function getAngleDeg(c){
+  const [x1,y1]=c.a.split(',').map(Number);
+  const [x2,y2]=c.b.split(',').map(Number);
+  let deg=Math.round(Math.atan2(y2-y1,x2-x1)*1800/Math.PI)/10;
+  return ((deg%360)+360)%360;
+}
+function dirName(deg){
+  const r=Math.round(deg);
+  return ({0:'→ 0° (Right)',90:'↓ 90° (Down)',180:'← 180° (Left)',270:'↑ 270° (Up)'}[r])||(deg+'°');
+}
+function getCompSpan(c){
+  const [ax,ay]=c.a.split(',').map(Number);
+  const [bx,by]=c.b.split(',').map(Number);
+  return Math.max(1,Math.round(Math.hypot(bx-ax,by-ay)));
+}
+
+function rotateComp(c,steps=1){
+  const [ax,ay]=c.a.split(',').map(Number);
+  const [bx,by]=c.b.split(',').map(Number);
+  const n=((steps%4)+4)%4;
+  if(n===0)return true;
+
+  const cx=(ax+bx)/2,cy=(ay+by)/2;
+  const span=getCompSpan(c);
+  const half=span/2;
+  const curIdx=Math.round(getAngleDeg(c)/90)%4;
+  const nextIdx=(curIdx+n)%4;
+  const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
+  const [ux,uy]=dirs[nextIdx];
+
+  const baseX=ux!==0?Math.floor(cx-ux*half+1e-9):Math.round(cx);
+  const baseY=uy!==0?Math.floor(cy-uy*half+1e-9):Math.round(cy);
+  const x1=baseX,y1=baseY;
+  const x2=baseX+ux*span,y2=baseY+uy*span;
+
+  if(x1<0||x1>=COLS||y1<0||y1>=ROWS||x2<0||x2>=COLS||y2<0||y2>=ROWS){
+    infoMsg=`Cannot rotate ${c.id} to ${dirName(nextIdx*90)} without leaving the grid.`;
+    return false;
+  }
+
+  c.a=ptKey(x1,y1);
+  c.b=ptKey(x2,y2);
+  infoMsg=`Rotated ${c.id} in place to ${dirName(getAngleDeg(c))}.`;
+  return true;
+}
+
+/* ---------- 2. Rendering ---------- */
+function compSVG(c){
+  const [x1,y1]=px(c.a),[x2,y2]=px(c.b);
+  const mx=(x1+x2)/2,my=(y1+y2)/2,L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;
+  const ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+  const isSel=sel===c.id;
+  let s=`<g class="${isSel?'sel':''}">`;
+
+  if(c.t==='W'){
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }else if(c.t==='R'){
+    const style=c.sym||resStyle;
+    if(style==='zigzag'){
+      s+=`<g transform="translate(${mx} ${my}) rotate(${ang})">`+
+         `<line x1="${-L/2}" y1="0" x2="-22" y2="0"/>`+
+         `<polyline points="-22,0 -18.3,-7.5 -11,7.5 -3.7,-7.5 3.7,7.5 11,-7.5 18.3,7.5 22,0"/>`+
+         `<line x1="22" y1="0" x2="${L/2}" y2="0"/></g>`;
+    }else{
+      s+=`<g transform="translate(${mx} ${my}) rotate(${ang})"><line x1="${-L/2}" x2="${L/2}"/><rect class="r" x="-22" y="-8" width="44" height="16" rx="2"/></g>`;
+    }
+  }else if(c.t==='S'){
+    const lift=c.closed?0:-14;
+    s+=`<g transform="translate(${mx} ${my}) rotate(${ang})">`+
+       `<line x1="${-L/2}" y1="0" x2="-15" y2="0"/><line x1="15" y1="0" x2="${L/2}" y2="0"/>`+
+       `<circle cx="-15" cy="0" r="3" style="fill:var(--ink)"/>`+
+       `<circle cx="15" cy="0" r="3" style="fill:var(--ink)"/>`+
+       `<line class="sw-arm" x1="-15" y1="0" x2="14" y2="${lift}"/></g>`;
+  }else if(c.t==='I'){
+    const dir=c.v<0?-1:1;
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`+
+       `<g transform="translate(${mx} ${my}) rotate(${ang})">`+
+       `<circle class="body" cx="0" cy="0" r="15"/>`+
+       `<line class="i-shaft" x1="${-9*dir}" y1="0" x2="${5*dir}" y2="0"/>`+
+       `<polygon class="i-arrow" points="${10*dir},0 ${3*dir},-4 ${3*dir},4"/>`+
+       `</g>`;
+  }else{
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle class="body" cx="${mx}" cy="${my}" r="15"/>`+
+       `<text class="pol" x="${mx-ux*6.5}" y="${my-uy*6.5}">+</text><text class="pol" x="${mx+ux*6.5}" y="${my+uy*6.5}">−</text>`;
+  }
+
+  // Labels (keep upright regardless of 0/90/180/270 orientation)
+  if(c.t!=='W'){
+    const isVert=Math.abs(uy)>Math.abs(ux);
+    const nx=isVert?1:0,ny=isVert?0:-1;
+    const isCircle=c.t==='V'||c.t==='I';
+    const pad=isVert?(isCircle?22:26):(isCircle?24:19);
+    const lx=mx+nx*pad,ly=my+ny*pad;
+    const anchor=isVert?'start':'middle';
+    const unit=c.t==='R'?'Ω':c.t==='I'?'A':'V';
+    const valTxt=c.t==='S'?(c.closed?'CLOSED':'OPEN'):fmt(c.v,unit);
+    const cls=c.t==='S'?'sw-badge':'lbl';
+    s+=`<text class="${cls}" x="${lx}" y="${ly}" style="text-anchor:${anchor}">${esc(c.id)} · ${valTxt}</text>`;
+  }
+
+  // Live branch current & animated dots + directional chevrons (Conventional Current: + to −)
+  const br=running&&result&&result.branches.find(b=>b.id===c.id);
+  if(br&&Math.abs(br.i)>1e-12){
+    // Conventional current direction from branch solver (dirAtoB: +1 = a -> b, -1 = b -> a)
+    const fwd=(typeof br.dirAtoB==='number')?br.dirAtoB>0:((c.t==='V'?-br.i:br.i)>0);
+    const [sx,sy,ex,ey]=fwd?[x1,y1,x2,y2]:[x2,y2,x1,y1];
+    const mag=Math.abs(br.i);
+    const dur=Math.min(5.2,Math.max(0.45,0.005/mag));
+    const rad=Math.min(5.2,Math.max(2.9,3.3+Math.log10(mag*1000+1)*1.1));
+
+    // Subtle directional chevrons along the conductor path indicating conventional current travel
+    const fAng=Math.atan2(ey-sy,ex-sx)*180/Math.PI;
+    const chevOffsets=c.t==='W'?[0.28,0.72]:[0.18,0.82];
+    chevOffsets.forEach(t=>{
+      if(L*Math.min(t,1-t)<14)return;
+      const cx=sx+(ex-sx)*t,cy=sy+(ey-sy)*t;
+      s+=`<polyline class="flow-chevron" points="-3.5,-4 2.5,0 -3.5,4" transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${fAng.toFixed(1)})"/>`;
+    });
+
+    const dotCount=Math.max(3,Math.min(6,Math.round(L/38)));
+    for(let k=0;k<dotCount;k++){
+      s+=`<circle class="flow" r="${rad.toFixed(1)}" cx="0" cy="0"><animateMotion dur="${dur.toFixed(2)}s" begin="${(-k*dur/dotCount).toFixed(2)}s" repeatCount="indefinite" path="M${sx} ${sy}L${ex} ${ey}"/></circle>`;
+    }
+    if(c.t!=='W'){
+      const isVert=Math.abs(uy)>Math.abs(ux);
+      const nx=isVert?-1:0,ny=isVert?0:1;
+      const pad=isVert?20:18;
+      const anchor=isVert?'end':'middle';
+      const liveTxt=c.t==='I'?fmt(Math.abs(br.dv),'V'):fmt(mag,'A');
+      s+=`<text class="live-i" x="${mx+nx*pad}" y="${my+ny*pad}" style="text-anchor:${anchor}">${liveTxt}</text>`;
+    }
+  }
+
+  let handles='';
+  if(isSel&&tool==='sel'){
+    handles=`<circle class="ep-handle" data-ep="a" data-id="${esc(c.id)}" cx="${x1}" cy="${y1}" r="5"/>`+
+            `<circle class="ep-handle" data-ep="b" data-id="${esc(c.id)}" cx="${x2}" cy="${y2}" r="5"/>`;
+  }
+
+  return s+`<line class="hit" data-id="${esc(c.id)}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>${handles}</g>`;
+}
+
+function draw(){
+  let s='';
+  const snapDots=new Set();
+  if(drag){
+    if(drag.type==='comp'){
+      const c=comps.find(x=>x.id===drag.id);
+      if(c){snapDots.add(c.a);snapDots.add(c.b);}
+    }else if(drag.type==='ground'){
+      snapDots.add(drag.pt);
+    }
+  }
+
+  for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){
+    const p=i+','+j,[x,y]=px(p);
+    const isSnap=snapDots.has(p);
+    const r=p===pending?6:isSnap?5.2:2.3;
+    s+=`<circle class="dot${isSnap?' snap-hi':''}" cx="${x}" cy="${y}" r="${r}" ${p===pending?'style="fill:var(--acc)"':''}/>`+
+       `<circle class="pth" data-p="${p}" cx="${x}" cy="${y}" r="13"/>`;
+  }
+
+  comps.forEach(c=>s+=compSVG(c));
+  grounds.forEach(p=>{const [x,y]=px(p);
+    s+=`<g><line x1="${x}" y1="${y}" x2="${x}" y2="${y+10}"/><line x1="${x-12}" y1="${y+10}" x2="${x+12}" y2="${y+10}"/>`+
+       `<line x1="${x-8}" y1="${y+15}" x2="${x+8}" y2="${y+15}"/><line x1="${x-4}" y1="${y+20}" x2="${x+4}" y2="${y+20}"/>`+
+       `<rect class="gh" data-g="${p}" x="${x-14}" y="${y}" width="28" height="24"/></g>`});
+
+  if(running&&result&&!drag){
+    result.nodes.forEach(n=>{
+      const [x,y]=px(n.pt);
+      s+=`<text class="nv" x="${x+4}" y="${y-15}">${n.name}: ${fmt(n.v,'V')}</text>`;
+    });
+  }
+
+  const svg=$('svg');
+  svg.innerHTML=s;
+  const modeCls=['V','I','R','W','S','G'].includes(tool)?'place':'edit';
+  svg.setAttribute('class',modeCls+(drag?' dragging':''));
+  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
+  const isSrcActive=tool==='V'||tool==='I';
+  $('src-group').classList.toggle('active',isSrcActive);
+  $('src-btn').classList.toggle('on',isSrcActive);
+  $('src-btn').title=`Place DC ${srcType==='I'?'Current':'Voltage'} Source (2)`;
+  $('src-style').value=srcType;
+  $('res-group').classList.toggle('active',tool==='R');
+  $('res-style').value=resStyle;
+  $('undo').disabled=undoStack.length===0;
+  const selObj=comps.find(x=>x.id===sel);
+  $('rot').disabled=!selObj;
+
+  const runBtn=$('run');
+  runBtn.textContent=running?'■ Stop Live':'▶ Run';
+  runBtn.classList.toggle('running',running);
+  $('flow-badge').classList.toggle('show',running);
+
+  const sdot=$('sdot');
+  sdot.className='status-dot'+(errMsg?' bad':running?' live':'');
+
+  const hint={
+    sel:running?'Live mode: drag components or endpoints to snap to dots, or click any switch to flip it.':'Drag any component (or its blue endpoint handles) to snap onto grid dots, click a switch to flip, or press R to rotate.',
+    V:'Click two grid points to place a practical DC voltage source (1st click = + terminal); set its series internal resistance in Properties.',
+    I:'Click two grid points to place a DC current source (arrow points from 1st click to 2nd click).',
+    R:`Click two grid points to place a ${resStyle==='zigzag'?'Zigzag (IEEE)':'Box (IEC)'} resistor.`,
+    W:'Click two grid points to place an ideal wire.',
+    S:'Click two grid points to place an SPST switch.',
+    G:'Click any grid point to toggle a ground node.',
+    del:'Click a component or ground symbol to delete it.'
+  }[tool];
+  $('status').textContent=errMsg||infoMsg||hint;
+
+  // Properties panel with full 360° (4-direction) rotation controls, source type switcher, & symbol style selector
+  const pEl=$('props');
+  if(!selObj){
+    pEl.innerHTML='<h2>Properties</h2><p class="mut">Select any component on the grid to rename, rotate across all 4 directions (0° / 90° / 180° / 270°), switch source type or resistor symbol style, or set its value (<code>4.7k</code>, <code>2M</code>, <code>20m</code>).</p>';
+  }else{
+    const deg=getAngleDeg(selObj);
+    const rotControls=`<div class="prop-grid" style="margin-top:10px">`+
+      `<button class="btn-sm" id="prop-rot-ccw" title="Rotate 90° Counter-Clockwise">↺ -90°</button>`+
+      `<button class="btn-sm" id="prop-rot" title="Rotate 90° Clockwise">↻ +90°</button>`+
+      `<button class="btn-sm" id="prop-rot-180" title="Flip 180°">⇄ 180°</button>`+
+      `<span class="mut" style="font-size:12px">Angle: <strong>${dirName(deg)}</strong></span></div>`;
+
+    if(selObj.t==='W'){
+      pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(Ideal Wire)</span></h2>`+
+        `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label></div>`+rotControls;
+    }else if(selObj.t==='S'){
+      pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(SPST Switch)</span></h2>`+
+        `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label>`+
+        `<button class="btn-sm" id="prop-tog">${selObj.closed?'Open Switch':'Close Switch'}</button></div>`+rotControls;
+    }else{
+      const typeLabel=selObj.t==='V'?'DC Voltage Source':selObj.t==='I'?'DC Current Source':'Resistor';
+      const valLabel=selObj.t==='V'?'Voltage (V)':selObj.t==='I'?'Current (A)':'Resistance (Ω)';
+      const activeSym=selObj.sym||resStyle;
+      const extraField=selObj.t==='R'
+        ?`<label>Symbol Style<br><select id="prop-res-sym" style="margin-top:5px;padding:6px 10px">`+
+          `<option value="box"${activeSym==='box'?' selected':''}>▭ Box (IEC)</option>`+
+          `<option value="zigzag"${activeSym==='zigzag'?' selected':''}>⌇ Zigzag (IEEE)</option>`+
+          `</select></label>`
+        :(selObj.t==='V'||selObj.t==='I')
+          ?`<label>Source Type<br><select id="prop-src-type" style="margin-top:5px;padding:6px 10px">`+
+            `<option value="V"${selObj.t==='V'?' selected':''}>⚡ Voltage (V)</option>`+
+            `<option value="I"${selObj.t==='I'?' selected':''}>➔ Current (I)</option>`+
+            `</select></label>`
+          :'';
+      const sourceResistance=selObj.t==='V'
+        ?`<label>Internal Resistance (Ω)<br><input id="source-rs" value="${selObj.rs??0}" inputmode="decimal" title="Series resistance inside a practical voltage source"></label>`
+        :'';
+      pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(${typeLabel})</span></h2>`+
+        `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label>`+
+        `<label>${valLabel}<br><input id="val" value="${selObj.v}"></label>${sourceResistance}${extraField}</div>`+rotControls;
+    }
+  }
+
+  renderResults();
+}
+
+function renderResults(){
+  const out=$('out'),pwr=$('pwr-card');
+  if(!running){
+    out.innerHTML='<h2>Node Voltages &amp; Currents</h2><p class="mut">Press <strong>Run</strong> to solve. Click any switch while running to flip it live.</p>';
+    pwr.innerHTML='<h2>Power Balance Table</h2><p class="mut">Run the simulation to inspect power delivered vs. dissipated (P = V·I).</p>';
+    return;
+  }
+  if(errMsg||!result){
+    out.innerHTML='<h2>Solver Error</h2><p class="err">'+esc(errMsg)+'</p>';
+    pwr.innerHTML='<h2>Power Balance Table</h2><p class="mut">Fix the circuit error above to calculate power.</p>';
+    return;
+  }
+  out.innerHTML='<h2>Node Voltages &amp; Currents</h2>'+
+    '<table><tr><th>Node</th><th>Voltage</th></tr>'+
+    result.nodes.map(n=>`<tr><td>${n.name}</td><td class="num">${fmt(n.v,'V')}</td></tr>`).join('')+
+    '</table><table style="margin-top:12px"><tr><th>Part</th><th>Flow</th><th>Current</th></tr>'+
+    result.branches.filter(b=>b.t!=='W').map(b=>`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
+    '</table>';
+
+  let pSup=0,pAbs=0;
+  const rows=result.branches.filter(b=>b.t==='V'||b.t==='I'||b.t==='R').map(b=>{
+    const p=b.dv*b.i;
+    if(p>=0)pAbs+=p;else pSup+=-p;
+    const role=p<-1e-12?'Delivered':(p>1e-12?'Dissipated':'Idle');
+    return `<tr><td>${esc(b.id)}</td><td>${role}</td><td class="${p<0?'neg':'pwr'}">${fmt(Math.abs(p),'W')}</td></tr>`;
+  }).join('');
+
+  pwr.innerHTML=`<h2>Power Balance <span class="summary-pill">Total: ${fmt(pAbs,'W')}</span></h2>`+
+    `<table><tr><th>Component</th><th>State</th><th>Power</th></tr>${rows}</table>`+
+    `<p class="mut" style="margin-top:8px;font-size:12px">Delivered: <strong>${fmt(pSup,'W')}</strong> &nbsp;|&nbsp; Dissipated: <strong>${fmt(pAbs,'W')}</strong></p>`;
+}
+
+/* ---------- 3. Solver (Modified Nodal Analysis: G·V = I) ---------- */
+function solve(){
+  const par=new Map();
+  const find=k=>{if(!par.has(k))par.set(k,k);let r=k;while(par.get(r)!==r)r=par.get(r);par.set(k,r);return r};
+  const uni=(a,b)=>par.set(find(a),find(b));
+
+  comps.forEach(c=>{
+    find(c.a);find(c.b);
+    if(c.t==='W'||(c.t==='S'&&c.closed))uni(c.a,c.b);
+  });
+
+  if(!grounds.size)throw 'Missing ground: select the Ground tool and click a node to set 0 V.';
+  const gs=[...grounds];
+  gs.forEach(g=>uni(g,gs[0]));
+  const gr=find(gs[0]);
+
+  const activeParts=comps.filter(c=>c.t==='R'||c.t==='V'||c.t==='I');
+  if(!activeParts.length)throw 'Empty circuit: place at least one voltage or current source and resistor.';
+  if(!activeParts.some(c=>find(c.a)===gr||find(c.b)===gr)){
+    throw 'Missing ground connection: none of your sources or resistors connect to Ground.';
+  }
+
+  const idx=new Map(),reps=[];
+  activeParts.forEach(c=>[c.a,c.b].forEach(k=>{
+    const r=find(k);
+    if(r!==gr&&!idx.has(r)){idx.set(r,idx.size);reps.push(k)}
+  }));
+
+  const deg=new Map();
+  activeParts.forEach(c=>{
+    const ra=find(c.a),rb=find(c.b);
+    if(ra===rb&&c.t==='V')throw `Shorted source (${c.id}): both terminals of ${c.id} are connected together.`;
+    deg.set(ra,(deg.get(ra)||0)+1);
+    deg.set(rb,(deg.get(rb)||0)+1);
+  });
+  for(const [r,d] of deg.entries()){
+    if(d<2){
+      const pt=r===gr?gs[0]:reps[idx.get(r)];
+      const nName=r===gr?'GND':'N'+(idx.get(r)+1);
+      throw `Floating node or open-circuited current source at ${nName} (${pt}): only one component terminal connects here; complete the loop.`;
+    }
+  }
+
+  const vs=activeParts.filter(c=>c.t==='V');
+  const n=idx.size,N=n+vs.length;
+  const A=Array.from({length:N},()=>new Array(N).fill(0));
+  const z=new Array(N).fill(0);
+  const ix=k=>{const r=find(k);return r===gr?-1:idx.get(r)};
+
+  activeParts.forEach(c=>{
+    const i=ix(c.a),j=ix(c.b);
+    if(c.t==='R'){
+      const g=1/c.v;
+      if(i>=0)A[i][i]+=g;
+      if(j>=0)A[j][j]+=g;
+      if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g}
+    }else if(c.t==='I'){
+      if(i>=0)z[i]-=c.v;
+      if(j>=0)z[j]+=c.v;
+    }else{
+      const k=n+vs.indexOf(c);
+      if(i>=0){A[i][k]+=1;A[k][i]+=1}
+      if(j>=0){A[j][k]-=1;A[k][j]-=1}
+      z[k]=c.v;
+      A[k][k]-=(c.rs||0); // Series internal resistance of a practical voltage source
+    }
+  });
+
+  for(let c=0;c<N;c++){
+    let p=c;
+    for(let r=c+1;r<N;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+    if(Math.abs(A[p][c])<1e-12){
+      throw 'Singular matrix: check for open-circuited current sources, parallel voltage sources in a shorted loop, or an isolated floating sub-circuit.';
+    }
+    [A[c],A[p]]=[A[p],A[c]];
+    [z[c],z[p]]=[z[p],z[c]];
+    for(let r=c+1;r<N;r++){
+      const f=A[r][c]/A[c][c];
+      if(f){for(let k=c;k<N;k++)A[r][k]-=f*A[c][k];z[r]-=f*z[c]}
+    }
+  }
+
+  const x=new Array(N);
+  for(let r=N-1;r>=0;r--){
+    let s=z[r];
+    for(let k=r+1;k<N;k++)s-=A[r][k]*x[k];
+    x[r]=s/A[r][r];
+  }
+
+  const volt=k=>{const i=ix(k);return i<0?0:x[i]};
+  const nodes=[{name:'GND',v:0,pt:gs[0]},...reps.map((k,i)=>({name:'N'+(i+1),v:x[i],pt:k}))];
+  const nName=k=>{const i=ix(k);return i<0?'GND':'N'+(i+1)};
+
+  const branches=comps.map(c=>{
+    if(c.t==='R'){
+      // Conventional current flows from higher potential to lower potential (a -> b when V(a) > V(b))
+      const i=(volt(c.a)-volt(c.b))/c.v;
+      const dirAtoB=i>=0?1:-1;
+      return {id:c.id,t:'R',from:i>=0?nName(c.a):nName(c.b),to:i>=0?nName(c.b):nName(c.a),i,dirAtoB,dv:volt(c.a)-volt(c.b)};
+    }
+    if(c.t==='I'){
+      // Current source arrow points from terminal a to terminal b for v >= 0 (b -> a for v < 0)
+      const i=c.v;
+      const dirAtoB=i>=0?1:-1;
+      return {id:c.id,t:'I',from:i>=0?nName(c.a):nName(c.b),to:i>=0?nName(c.b):nName(c.a),i,dirAtoB,dv:volt(c.a)-volt(c.b)};
+    }
+    if(c.t==='V'){
+      // In MNA, iSrc enters '+' (a) and leaves '−' (b). Thus outI = -iSrc flows from '−' (b) through source out of '+' (a).
+      const iSrc=x[n+vs.indexOf(c)];
+      const outI=-iSrc;
+      const dirAtoB=outI>=0?-1:1;
+      return {id:c.id,t:'V',from:outI>=0?nName(c.b):nName(c.a),to:outI>=0?nName(c.a):nName(c.b),i:iSrc,dirAtoB,dv:c.v+(c.rs||0)*iSrc};
+    }
+    if(c.t==='S'&&!c.closed){
+      return {id:c.id,t:'S',from:nName(c.a),to:nName(c.b),i:0,dirAtoB:0,dv:volt(c.a)-volt(c.b)};
+    }
+    // Ideal Wire (W) or Closed Switch (S): infer exact conventional current from a -> b via KCL cut-set
+    const iLink=inferIdealBranchCurrent(c,comps,volt,x,n,vs,find);
+    const dirAtoB=iLink>=0?1:-1;
+    return {id:c.id,t:c.t,from:iLink>=0?nName(c.a):nName(c.b),to:iLink>=0?nName(c.b):nName(c.a),i:iLink,dirAtoB,dv:0};
+  });
+
+  return {nodes,branches};
+}
+
+function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find){
+  const subPar=new Map();
+  const sFind=k=>{if(!subPar.has(k))subPar.set(k,k);let r=k;while(subPar.get(r)!==r)r=subPar.get(r);subPar.set(k,r);return r};
+  const sUni=(a,b)=>subPar.set(sFind(a),sFind(b));
+  allComps.forEach(c=>{
+    sFind(c.a);sFind(c.b);
+    if(c!==target&&(c.t==='W'||(c.t==='S'&&c.closed)))sUni(c.a,c.b);
+  });
+  const sideA=sFind(target.a),sideB=sFind(target.b);
+  if(sideA===sideB)return 0;
+  let iLeavingSideA=0;
+  allComps.forEach(c=>{
+    if(c.t!=='R'&&c.t!=='V'&&c.t!=='I')return;
+    const ra=sFind(c.a),rb=sFind(c.b);
+    if((ra===sideA)===(rb===sideA))return;
+    const iFromAtoB=c.t==='R'?(volt(c.a)-volt(c.b))/c.v:c.t==='I'?c.v:x[n+vs.indexOf(c)];
+    iLeavingSideA+=(ra===sideA)?iFromAtoB:-iFromAtoB;
+  });
+  return -iLeavingSideA;
+}
+
+function recompute(){
+  errMsg='';
+  if(running){
+    try{result=solve()}
+    catch(e){result=null;errMsg=String(e)}
+  }else{
+    result=null;
+  }
+  draw();
+}
+
+/* ---------- 4. Interaction & Events (Click + Drag-to-Dot Snap) ---------- */
+let drag=null,suppressNextClick=false;
+
+function svgGridCoords(e){
+  const svg=$('svg');
+  const rect=svg.getBoundingClientRect();
+  const vb=svg.viewBox.baseVal;
+  const sx=(e.clientX-rect.left)*(vb.width/rect.width);
+  const sy=(e.clientY-rect.top)*(vb.height/rect.height);
+  return {gx:(sx-M)/S,gy:(sy-M)/S};
+}
+const clampGrid=(v,max)=>Math.max(0,Math.min(max,Math.round(v)));
+
+$('svg').addEventListener('pointerdown',e=>{
+  if(e.button!==0||tool!=='sel')return;
+  const ep=e.target.dataset.ep,id=e.target.dataset.id,g=e.target.dataset.g;
+
+  if(id){
+    const c=comps.find(x=>x.id===id);
+    if(!c)return;
+    sel=id;
+    infoMsg='';
+    const {gx,gy}=svgGridCoords(e);
+    const [ax,ay]=c.a.split(',').map(Number);
+    const [bx,by]=c.b.split(',').map(Number);
+    drag={
+      type:'comp',
+      id,
+      ep:ep||null,
+      startGx:gx,
+      startGy:gy,
+      origA:[ax,ay],
+      origB:[bx,by],
+      snapBefore:JSON.stringify({comps,grounds:[...grounds],count,sel,resStyle,srcType}),
+      moved:false
+    };
+    $('svg').setPointerCapture(e.pointerId);
+    draw();
+  }else if(g){
+    const {gx,gy}=svgGridCoords(e);
+    const [ox,oy]=g.split(',').map(Number);
+    drag={
+      type:'ground',
+      pt:g,
+      orig:[ox,oy],
+      startGx:gx,
+      startGy:gy,
+      snapBefore:JSON.stringify({comps,grounds:[...grounds],count,sel,resStyle,srcType}),
+      moved:false
+    };
+    $('svg').setPointerCapture(e.pointerId);
+    draw();
+  }
+});
+
+$('svg').addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const {gx,gy}=svgGridCoords(e);
+
+  if(drag.type==='comp'){
+    const c=comps.find(x=>x.id===drag.id);
+    if(!c)return;
+    let na,nb;
+
+    if(drag.ep==='a'){
+      const nx=clampGrid(gx,COLS-1),ny=clampGrid(gy,ROWS-1);
+      if(nx===drag.origB[0]&&ny===drag.origB[1])return;
+      na=ptKey(nx,ny);
+      nb=ptKey(drag.origB[0],drag.origB[1]);
+    }else if(drag.ep==='b'){
+      const nx=clampGrid(gx,COLS-1),ny=clampGrid(gy,ROWS-1);
+      if(nx===drag.origA[0]&&ny===drag.origA[1])return;
+      na=ptKey(drag.origA[0],drag.origA[1]);
+      nb=ptKey(nx,ny);
+    }else{
+      let dx=Math.round(gx-drag.startGx);
+      let dy=Math.round(gy-drag.startGy);
+      const minX=Math.min(drag.origA[0],drag.origB[0]);
+      const maxX=Math.max(drag.origA[0],drag.origB[0]);
+      const minY=Math.min(drag.origA[1],drag.origB[1]);
+      const maxY=Math.max(drag.origA[1],drag.origB[1]);
+      dx=Math.max(-minX,Math.min((COLS-1)-maxX,dx));
+      dy=Math.max(-minY,Math.min((ROWS-1)-maxY,dy));
+      na=ptKey(drag.origA[0]+dx,drag.origA[1]+dy);
+      nb=ptKey(drag.origB[0]+dx,drag.origB[1]+dy);
+    }
+
+    if(c.a!==na||c.b!==nb){
+      c.a=na;
+      c.b=nb;
+      drag.moved=true;
+      infoMsg=`Snapped ${c.id} to (${c.a}) — (${c.b}).`;
+      recompute();
+    }
+  }else if(drag.type==='ground'){
+    const nx=clampGrid(gx,COLS-1),ny=clampGrid(gy,ROWS-1);
+    const nextPt=ptKey(nx,ny);
+    if(nextPt!==drag.pt){
+      grounds.delete(drag.pt);
+      grounds.add(nextPt);
+      drag.pt=nextPt;
+      drag.moved=true;
+      infoMsg=`Snapped Ground to (${nextPt}).`;
+      recompute();
+    }
+  }
+});
+
+function finishDrag(e){
+  if(!drag)return;
+  const wasMoved=drag.moved;
+  if(wasMoved){
+    undoStack.push(drag.snapBefore);
+    if(undoStack.length>40)undoStack.shift();
+    suppressNextClick=true;
+  }
+  drag=null;
+  if(e&&e.pointerId!==undefined){
+    try{$('svg').releasePointerCapture(e.pointerId);}catch(_){}
+  }
+  recompute();
+}
+
+$('svg').addEventListener('pointerup',finishDrag);
+$('svg').addEventListener('pointercancel',finishDrag);
+
+$('svg').addEventListener('click',e=>{
+  if(suppressNextClick){suppressNextClick=false;return;}
+  const p=e.target.dataset.p,id=e.target.dataset.id,g=e.target.dataset.g;
+  infoMsg='';
+
+  if(tool==='G'&&p){
+    pushUndo();
+    grounds.has(p)?grounds.delete(p):grounds.add(p);
+    recompute();
+  }else if('VIRWS'.includes(tool)&&tool.length===1&&p){
+    if(!pending){pending=p;draw()}
+    else if(pending!==p){
+      pushUndo();
+      const n=nextId(tool);
+      const defVal=tool==='V'?10:tool==='I'?0.01:tool==='R'?1000:0;
+      const item={id:n,t:tool,a:pending,b:p,v:defVal};
+      if(tool==='S')item.closed=true;
+      if(tool==='R')item.sym=resStyle;
+      comps.push(item);
+      sel=null;pending=null;
+      recompute();
+    }else{pending=null;draw()}
+  }else if(tool==='sel'&&id){
+    const c=comps.find(x=>x.id===id);
+    if(c&&c.t==='S'){
+      pushUndo();
+      c.closed=!c.closed;
+      sel=id;
+      infoMsg=`${c.id} flipped ${c.closed?'CLOSED':'OPEN'}.`;
+      recompute();
+    }else{
+      sel=id;draw();
+    }
+  }else if(tool==='del'){
+    if(id){
+      pushUndo();
+      comps=comps.filter(c=>c.id!==id);
+      if(sel===id)sel=null;
+      recompute();
+    }else if(g){
+      pushUndo();
+      grounds.delete(g);
+      recompute();
+    }
+  }
+});
+
+$('bar').addEventListener('click',e=>{
+  const t=e.target.dataset.tool;
+  if(t){
+    tool=t==='SRC'?srcType:t;
+    pending=null;infoMsg='';errMsg='';
+    draw();
+  }
+});
+
+$('src-style').onchange=e=>{
+  srcType=e.target.value;
+  tool=srcType;
+  pending=null;
+  errMsg='';
+  infoMsg=`Source tool set to DC ${srcType==='I'?'Current Source (I)':'Voltage Source (V)'}.`;
+  draw();
+};
+
+$('res-style').onchange=e=>{
+  pushUndo();
+  resStyle=e.target.value;
+  comps.forEach(c=>{if(c.t==='R')c.sym=resStyle;});
+  tool='R';
+  pending=null;
+  infoMsg=`Resistor symbol style set to ${resStyle==='zigzag'?'Zigzag (IEEE)':'Box (IEC)'}.`;
+  draw();
+};
+
+function applyRotate(steps){
+  const c=comps.find(x=>x.id===sel);
+  if(!c)return;
+  pushUndo();
+  if(rotateComp(c,steps))recompute();
+  else{undoStack.pop();draw()}
+}
+
+$('rot').onclick=()=>applyRotate(1);
+$('undo').onclick=undo;
+
+$('clear').onclick=()=>{
+  pushUndo();
+  comps=[];grounds.clear();sel=null;pending=null;running=false;result=null;errMsg='';infoMsg='Board cleared.';
+  draw();
+};
+
+$('run').onclick=()=>{
+  running=!running;
+  infoMsg='';
+  recompute();
+};
+
+$('props').addEventListener('click',e=>{
+  const c=comps.find(x=>x.id===sel);
+  if(!c)return;
+  if(e.target.id==='prop-rot')applyRotate(1);
+  else if(e.target.id==='prop-rot-ccw')applyRotate(-1);
+  else if(e.target.id==='prop-rot-180')applyRotate(2);
+  else if(e.target.id==='prop-tog'&&c.t==='S'){
+    pushUndo();
+    c.closed=!c.closed;
+    recompute();
+  }
+});
+
+$('props').addEventListener('change',e=>{
+  const c=comps.find(x=>x.id===sel);
+  if(!c)return;
+  if(e.target.id==='cname'){
+    const name=e.target.value.trim();
+    if(!name)infoMsg='Component name cannot be empty.';
+    else if(comps.some(x=>x!==c&&x.id.toLowerCase()===name.toLowerCase()))infoMsg=`"${name}" is already used.`;
+    else{pushUndo();c.id=name;sel=name;infoMsg='';recompute();return}
+    draw();
+  }else if(e.target.id==='val'){
+    const v=parseVal(e.target.value);
+    if(v===null||(c.t==='R'&&v<=0))infoMsg='Enter a valid number (e.g. 4.7k, 20m); resistance must be > 0.';
+    else{pushUndo();c.v=v;infoMsg='';recompute();return}
+    draw();
+  }else if(e.target.id==='source-rs'&&c.t==='V'){
+    const rs=parseVal(e.target.value);
+    if(rs===null||rs<0)infoMsg='Internal resistance must be zero or a positive value (e.g. 2, 0.5, 1k).';
+    else{pushUndo();c.rs=rs;infoMsg=`Updated ${c.id} internal resistance to ${fmt(rs,'Ω')}.`;recompute();return}
+    draw();
+  }else if(e.target.id==='prop-res-sym'&&c.t==='R'){
+    pushUndo();
+    c.sym=e.target.value;
+    resStyle=e.target.value;
+    infoMsg=`Updated ${c.id} symbol to ${c.sym==='zigzag'?'Zigzag (IEEE)':'Box (IEC)'}.`;
+    draw();
+  }else if(e.target.id==='prop-src-type'&&(c.t==='V'||c.t==='I')){
+    const nextT=e.target.value;
+    if(nextT!==c.t){
+      pushUndo();
+      const oldPrefix=c.t;
+      c.t=nextT;
+      srcType=nextT;
+      if(new RegExp('^'+oldPrefix+'\\d+$').test(c.id)){
+        const newId=nextId(nextT);
+        c.id=newId;
+        sel=newId;
+      }
+      if(nextT==='I'&&Math.abs(c.v)>=1)c.v=0.01;
+      else if(nextT==='V'&&Math.abs(c.v)<0.1)c.v=10;
+      infoMsg=`Converted ${c.id} to DC ${nextT==='I'?'Current Source (A)':'Voltage Source (V)'}.`;
+      recompute();
+    }
+  }
+});
+
+/* Presets */
+$('preset-sel').onchange=e=>{
+  const key=e.target.value;
+  if(!key||!PRESETS[key])return;
+  pushUndo();
+  const p=JSON.parse(JSON.stringify(PRESETS[key]));
+  comps=p.comps.map(c=>c.t==='R'?{...c,sym:resStyle}:c);
+  grounds=new Set(p.grounds);
+  sel=null;pending=null;running=true;infoMsg='Loaded course circuit.';
+  e.target.value='';
+  recompute();
+};
+
+/* Save, Load, Export PNG, Print */
+$('save').onclick=()=>{
+  const data=JSON.stringify({comps,grounds:[...grounds],count,resStyle,srcType},null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='dc-circuit.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  infoMsg='Saved schematic to dc-circuit.json.';
+  draw();
+};
+$('load').onclick=()=>$('file-in').click();
+$('file-in').onchange=e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!Array.isArray(d.comps)||!Array.isArray(d.grounds))throw 'Invalid circuit JSON.';
+      pushUndo();
+      comps=d.comps;
+      grounds=new Set(d.grounds);
+      if(d.count)Object.assign(count,d.count);
+      if(d.resStyle)resStyle=d.resStyle;
+      if(d.srcType)srcType=d.srcType;
+      sel=null;pending=null;infoMsg='Loaded '+f.name+'.';
+      recompute();
+    }catch(err){infoMsg='Load error: '+(err.message||err);draw()}
+    e.target.value='';
+  };
+  r.readAsText(f);
+};
+
+$('export-png').onclick=()=>{
+  const svg=$('svg');
+  const clone=svg.cloneNode(true);
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const style=document.createElementNS('http://www.w3.org/2000/svg','style');
+  style.textContent=`
+    svg{background:#0b111e;font-family:system-ui,sans-serif}
+    line,rect,polyline,circle.body{stroke:#e2e8f0;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    rect.r,circle.body{fill:#131c2e}
+    line.i-shaft{stroke:#a78bfa;stroke-width:2.4}
+    polygon.i-arrow{fill:#a78bfa;stroke:#a78bfa;stroke-width:1}
+    .sw-arm{stroke:#f472b6;stroke-width:2.6}
+    text{fill:#e2e8f0;font-size:12px;text-anchor:middle;dominant-baseline:central}
+    text.pol{fill:#7dd3fc;font-weight:700;font-size:13px}
+    text.lbl{fill:#e2e8f0;paint-order:stroke fill;stroke:#0b111e;stroke-width:5px}
+    text.sw-badge{fill:#f472b6;font-weight:700;font-size:11px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px}
+    text.live-i{fill:#fbbf24;font-weight:600;font-size:11px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px}
+    text.nv{fill:#34d399;font-weight:700;font-size:12px;paint-order:stroke fill;stroke:#0b111e;stroke-width:4px}
+    .dot{fill:#364863}.pth,.hit,.gh,.flow,.flow-chevron{display:none}
+  `;
+  clone.insertBefore(style,clone.firstChild);
+  const xml=new XMLSerializer().serializeToString(clone);
+  const img=new Image();
+  img.onload=()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=1520;canvas.height=820;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0,1520,820);
+    const a=document.createElement('a');
+    a.download='dc-circuit.png';
+    a.href=canvas.toDataURL('image/png');
+    a.click();
+    infoMsg='Exported high-res schematic as dc-circuit.png.';
+    draw();
+  };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+};
+
+function printCircuit(){
+  pending=null;
+  sel=null;
+  infoMsg='';
+  draw();
+  setTimeout(()=>window.print(),40);
+}
+$('print-btn').onclick=printCircuit;
+
+/* Keyboard shortcuts */
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  const k=e.key.toLowerCase();
+  if(e.key==='Escape'){pending=null;sel=null;draw()}
+  else if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undo()}
+  else if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();$('save').click()}
+  else if((e.ctrlKey||e.metaKey)&&k==='p'){e.preventDefault();printCircuit()}
+  else if(k==='1'){tool='sel';pending=null;draw()}
+  else if(k==='2'){tool=srcType;pending=null;draw()}
+  else if(k==='3'){tool='R';pending=null;draw()}
+  else if(k==='4'){tool='W';pending=null;draw()}
+  else if(k==='5'){tool='S';pending=null;draw()}
+  else if(k==='6'){tool='G';pending=null;draw()}
+  else if(k==='7'||e.key==='Delete'||e.key==='Backspace'){
+    if(sel&&tool==='sel'){
+      pushUndo();comps=comps.filter(c=>c.id!==sel);sel=null;recompute();
+    }else{tool='del';pending=null;draw()}
+  }else if(k==='r'&&sel){applyRotate(e.shiftKey?-1:1)}
+});
+
+draw();
+</script>
+</body>
+</html>
