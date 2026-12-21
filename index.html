@@ -509,7 +509,40 @@ td.neg{color:var(--acc-bright)}
 .quick-values label{display:grid;gap:4px;font-size:11px;color:#cbd5e1}
 .quick-values input{width:100%;padding:8px;border:1px solid rgba(148,163,184,.28);border-radius:8px;background:#0d1728;color:var(--fg);font:inherit}
 @media(max-width:520px){.quick-values{grid-template-columns:1fr 1fr}.quick-builder{padding:11px}}
+.current-chooser{margin-top:14px;padding:13px;border:1px solid rgba(52,211,153,.32);border-radius:11px;background:rgba(16,185,129,.07)}
+.current-chooser h3{margin:0 0 4px;color:#a7f3d0;font-size:15px}
+.current-chooser p{margin:0 0 10px;color:var(--mut);font-size:12px}
+.current-result{margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(15,23,42,.72);border:1px solid rgba(52,211,153,.2);color:#d1fae5;font-size:13px;line-height:1.65}
+.current-result strong{color:#6ee7b7}
 
+#selftest{margin-top:14px}
+#selftest .ok{color:var(--ok);font-weight:700}
+#selftest .bad{color:var(--err);font-weight:700}
+#selftest .tbl{overflow-x:auto}
+#selftest td,#selftest th{white-space:nowrap}
+#selftest td.hc{white-space:normal;min-width:150px}
+.selftest-btn{background:linear-gradient(135deg,rgba(16,185,129,.25),rgba(56,189,248,.2));border:1px solid rgba(52,211,153,.5)}
+
+.qedit{margin-top:10px;padding:0;border-radius:12px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.07);overflow:hidden}
+.qedit:empty{display:none}
+.qedit .qin{padding:11px 12px}
+.qedit .qt{font-size:13px;font-weight:700;color:#fde68a;margin-bottom:8px}
+.qedit .qrow{display:flex;gap:8px;align-items:stretch}
+.qedit .qfield{flex:1;display:flex;align-items:center;gap:6px;min-width:0;background:#0d1728;border:1px solid rgba(148,163,184,.35);border-radius:9px;padding:0 10px}
+.qedit .qfield.bad{border-color:var(--err)}
+.qedit input{flex:1;min-width:0;width:100%;font:inherit;font-size:16px;font-weight:650;color:var(--fg);background:transparent;border:0;outline:0;padding:10px 0}
+.qedit .qunit{color:var(--mut);font-weight:700}
+.qedit button{min-height:42px;padding:0 14px;border-radius:9px;font:inherit;font-size:14px;font-weight:700}
+.qedit .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.qedit .chips button{min-height:34px;padding:0 11px;font-size:13px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35);color:var(--acc-bright)}
+.qedit .qhint{font-size:11.5px;color:var(--mut);margin-top:7px}
+.qedit .qhint.err{color:var(--err)}
+@media print{.qedit{display:none !important}}
+.junc{fill:#38bdf8;stroke:#0b1220;stroke-width:1;pointer-events:none}
+/* Placement tools: existing wires/parts must never swallow a tap meant for a grid point */
+svg.place *{pointer-events:none}
+svg.place .pth{pointer-events:all}
+.card h2 .summary-pill{text-transform:none;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -527,6 +560,7 @@ td.neg{color:var(--acc-bright)}
       <option value="norton">5. Current Source &amp; Norton/Divider</option>
       <option value="battery">6. Real Battery (Internal Resistance)</option>
     </select>
+    <button id="selftest-btn" class="selftest-btn" type="button" title="Compare the solver with 10 hand-calculated circuits">✔ Self-Test</button>
   </div>
 </div>
 <div class="status-bar">
@@ -561,6 +595,25 @@ td.neg{color:var(--acc-bright)}
     <label>Resistor 1 (Ω)<input id="quick-r1" type="number" min="0.001" step="any" value="1000"></label>
     <label>Resistor 2 (Ω)<input id="quick-r2" type="number" min="0.001" step="any" value="2000"></label>
     <label>Resistor 3 (Ω)<input id="quick-r3" type="number" min="0.001" step="any" value="3000"></label>
+  </div>
+  <div class="current-chooser" aria-label="Target current chooser">
+    <h3>🎯 Target Current Chooser</h3>
+    <p>Enter the current you want. The studio calculates suitable resistor values and can build the circuit automatically.</p>
+    <div class="quick-controls">
+      <label>Desired current
+        <input id="target-current" type="number" min="0.000001" step="any" value="20">
+      </label>
+      <label>Current unit
+        <select id="target-current-unit"><option value="mA" selected>mA</option><option value="A">A</option><option value="uA">µA</option></select>
+      </label>
+      <label>Source internal resistance (Ω)
+        <input id="target-source-rs" type="number" min="0" step="any" value="0">
+      </label>
+      <label>&nbsp;
+        <button id="choose-current" type="button">Calculate &amp; Build</button>
+      </label>
+    </div>
+    <div id="current-result" class="current-result" aria-live="polite">Enter a target current to calculate the required resistance.</div>
   </div>
 </section>
 
@@ -599,12 +652,14 @@ td.neg{color:var(--acc-bright)}
 </div>
 
 <div class="board"><svg id="svg" viewBox="0 0 760 410" aria-label="Circuit grid"></svg></div>
+<div class="qedit" id="qedit" aria-live="polite"></div>
 
 <div class="info">
  <div class="card" id="props"></div>
  <div class="card" id="out"><h2>Node Voltages &amp; Currents</h2><p class="mut">Press <strong>Run</strong> to solve. Click any switch while running to flip it live.</p></div>
  <div class="card" id="pwr-card"><h2>Power Balance Table</h2><p class="mut">Run the simulation to inspect power delivered vs. dissipated (P = V·I).</p></div>
 </div>
+<section class="card" id="selftest" style="display:none" aria-live="polite"></section>
 </main>
 
 <script>
@@ -722,9 +777,25 @@ const PRESETS={
 
 /* ---------- Helpers ---------- */
 function parseVal(s){
-  const m=/^\s*(-?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*([kKMmuµ]?)\s*(?:V|A|Ω)?\s*$/.exec(s);
+  s=String(s==null?'':s).trim();
+  // RKM code such as 4k7 = 4.7k, 2M2 = 2.2M, 4R7 = 4.7
+  const rk=/^(\d+)([kKMRrµu])(\d+)$/.exec(s);
+  if(rk){
+    const mult={k:1e3,K:1e3,M:1e6,R:1,r:1,u:1e-6,'µ':1e-6}[rk[2]];
+    return parseFloat(rk[1]+'.'+rk[3])*mult;
+  }
+  const m=/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(MEG|Meg|meg|[kKMmuµnp]?)\s*(?:ohms?|Ohms?|OHMS?|Ω|[VvAa])?$/.exec(s);
   if(!m)return null;
-  return parseFloat(m[1])*({k:1e3,K:1e3,M:1e6,m:1e-3,u:1e-6,'µ':1e-6}[m[2]]||1);
+  const mult={k:1e3,K:1e3,M:1e6,MEG:1e6,Meg:1e6,meg:1e6,m:1e-3,u:1e-6,'µ':1e-6,n:1e-9,p:1e-12}[m[2]]||1;
+  const v=parseFloat(m[1])*mult;
+  return isFinite(v)?v:null;
+}
+function shortVal(v){
+  if(!v)return '0';
+  const a=Math.abs(v);
+  for(const [sc,q] of [[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ']])
+    if(a>=sc*0.9995)return (+(v/sc).toPrecision(6))+q;
+  return String(v);
 }
 function fmt(x,u){
   if(Math.abs(x)<1e-12)return '0 '+u;
@@ -900,6 +971,7 @@ function draw(){
   }
 
   comps.forEach(c=>s+=compSVG(c));
+  junctionLinks().forEach(([k])=>{const [x,y]=px(k);s+=`<circle class="junc" cx="${x}" cy="${y}" r="4.2"/>`});
   grounds.forEach(p=>{const [x,y]=px(p);
     s+=`<g><line x1="${x}" y1="${y}" x2="${x}" y2="${y+10}"/><line x1="${x-12}" y1="${y+10}" x2="${x+12}" y2="${y+10}"/>`+
        `<line x1="${x-8}" y1="${y+15}" x2="${x+8}" y2="${y+15}"/><line x1="${x-4}" y1="${y+20}" x2="${x+4}" y2="${y+20}"/>`+
@@ -991,6 +1063,7 @@ function draw(){
     }
   }
 
+  renderQuick();
   renderResults();
 }
 
@@ -1011,7 +1084,7 @@ function renderResults(){
     result.nodes.map(n=>`<tr><td>${n.name}</td><td class="num">${fmt(n.v,'V')}</td></tr>`).join('')+
     '</table><table style="margin-top:12px"><tr><th>Part</th><th>Flow</th><th>Current</th></tr>'+
     result.branches.filter(b=>b.t!=='W').map(b=>`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
-    '</table>';
+    '</table>'+(result.notes&&result.notes.length?'<p class="mut" style="margin-top:8px;font-size:12px">ℹ '+result.notes.map(esc).join('<br>ℹ ')+'</p>':'');
 
   let pSup=0,pAbs=0;
   const rows=result.branches.filter(b=>b.t==='V'||b.t==='I'||b.t==='R').map(b=>{
@@ -1027,6 +1100,24 @@ function renderResults(){
 }
 
 /* ---------- 3. Solver (Modified Nodal Analysis: G·V = I) ---------- */
+/* A wire also connects to any part end / ground that sits on a grid point along its length (T-junction) */
+function junctionLinks(){
+  const pts=new Set();
+  comps.forEach(c=>{pts.add(c.a);pts.add(c.b)});
+  grounds.forEach(g=>pts.add(g));
+  const out=[];
+  comps.filter(c=>c.t==='W').forEach(w=>{
+    const [x1,y1]=w.a.split(',').map(Number),[x2,y2]=w.b.split(',').map(Number);
+    pts.forEach(k=>{
+      if(k===w.a||k===w.b)return;
+      const [x,y]=k.split(',').map(Number);
+      const on=(x1===x2&&x===x1&&y>Math.min(y1,y2)&&y<Math.max(y1,y2))||
+               (y1===y2&&y===y1&&x>Math.min(x1,x2)&&x<Math.max(x1,x2));
+      if(on)out.push([k,w.a]);
+    });
+  });
+  return out;
+}
 function solve(){
   const par=new Map();
   const find=k=>{if(!par.has(k))par.set(k,k);let r=k;while(par.get(r)!==r)r=par.get(r);par.set(k,r);return r};
@@ -1036,6 +1127,7 @@ function solve(){
     find(c.a);find(c.b);
     if(c.t==='W'||(c.t==='S'&&c.closed))uni(c.a,c.b);
   });
+  junctionLinks().forEach(([k,a])=>{find(k);uni(k,a)});
 
   if(!grounds.size)throw 'Missing ground: select the Ground tool and click a node to set 0 V.';
   const gs=[...grounds];
@@ -1054,21 +1146,64 @@ function solve(){
     if(r!==gr&&!idx.has(r)){idx.set(r,idx.size);reps.push(k)}
   }));
 
-  const deg=new Map();
+  /* Week 2 error checks (in order): shorted source, conflicting sources,
+     dangling source terminal, floating island, then harmless open ends. */
+  const deg=new Map(),touch=new Map(),notes=[];
   activeParts.forEach(c=>{
     const ra=find(c.a),rb=find(c.b);
-    if(ra===rb&&c.t==='V')throw `Shorted source (${c.id}): both terminals of ${c.id} are connected together.`;
-    deg.set(ra,(deg.get(ra)||0)+1);
-    deg.set(rb,(deg.get(rb)||0)+1);
+    if(ra===rb&&c.t==='V')throw `Shorted source (${c.id}): both terminals of ${c.id} are connected together by wire, so the source would force infinite current.`;
+    [ra,rb].forEach(r=>{
+      deg.set(r,(deg.get(r)||0)+1);
+      if(!touch.has(r))touch.set(r,[]);
+      touch.get(r).push(c);
+    });
   });
+  const vList=activeParts.filter(c=>c.t==='V');
+  for(let p=0;p<vList.length;p++)for(let q=p+1;q<vList.length;q++){
+    const A_=vList[p],B_=vList[q];
+    const sameDir=find(A_.a)===find(B_.a)&&find(A_.b)===find(B_.b);
+    const oppDir=find(A_.a)===find(B_.b)&&find(A_.b)===find(B_.a);
+    if((sameDir||oppDir)&&!(A_.rs>0)&&!(B_.rs>0)){
+      throw `Parallel voltage sources (${A_.id} and ${B_.id}): two ideal sources are connected across the same two nodes. Put a resistor in series or give a source an internal resistance.`;
+    }
+  }
+  const nameOfRoot=r=>r===gr?'GND':'N'+(idx.get(r)+1);
+  const ptOfRoot=r=>r===gr?gs[0]:reps[idx.get(r)];
+  const swRoots=new Set();
+  comps.forEach(c=>{if(c.t==='S'&&!c.closed){swRoots.add(find(c.a));swRoots.add(find(c.b))}});
   for(const [r,d] of deg.entries()){
     if(d<2){
-      const pt=r===gr?gs[0]:reps[idx.get(r)];
-      const nName=r===gr?'GND':'N'+(idx.get(r)+1);
-      throw `Floating node or open-circuited current source at ${nName} (${pt}): only one component terminal connects here; complete the loop.`;
+      const srcs=touch.get(r).filter(c=>c.t==='V'||c.t==='I');
+      const atSwitch=swRoots.has(r);
+      const bad=srcs.find(c=>c.t==='I'||!atSwitch);
+      if(bad){
+        throw `Open circuit at ${nameOfRoot(r)} (${ptOfRoot(r)}): source ${bad.id} has a terminal that connects to nothing else${atSwitch?' except an open switch':''}. Complete the loop back to the other terminal.`;
+      }
+    }
+  }
+  // Floating sub-circuit: any group of parts with no path to Ground
+  const seen=new Set([gr]),queue=[gr];
+  while(queue.length){
+    const r=queue.shift();
+    (touch.get(r)||[]).forEach(c=>{
+      [find(c.a),find(c.b)].forEach(q=>{if(!seen.has(q)){seen.add(q);queue.push(q)}});
+    });
+  }
+  const lost=[...deg.keys()].filter(r=>!seen.has(r));
+  if(lost.length){
+    const ids=[...new Set(lost.flatMap(r=>touch.get(r).map(c=>c.id)))];
+    throw `Floating node: ${ids.join(', ')} ${ids.length>1?'are':'is'} not connected to Ground, so the voltage there is undefined. Connect it to the rest of the circuit or place a Ground inside it.`;
+  }
+  // Dangling resistor end (e.g. behind an open switch) is legal: no current flows
+  for(const [r,d] of deg.entries()){
+    if(d<2&&r!==gr){
+      const open=comps.filter(c=>c.t==='S'&&!c.closed).map(c=>c.id);
+      notes.push(`${nameOfRoot(r)} is a dead end${open.length?' (open switch '+open.join(', ')+')':''}: no current flows, so it sits at the voltage of the part it touches.`);
     }
   }
 
+  activeParts.filter(c=>c.t==='R'&&find(c.a)===find(c.b)).forEach(c=>
+    notes.push(`${c.id} is bypassed: a wire touches both of its ends, so no current flows through it.`));
   const vs=activeParts.filter(c=>c.t==='V');
   const n=idx.size,N=n+vs.length;
   const A=Array.from({length:N},()=>new Array(N).fill(0));
@@ -1148,7 +1283,7 @@ function solve(){
     return {id:c.id,t:c.t,from:iLink>=0?nName(c.a):nName(c.b),to:iLink>=0?nName(c.b):nName(c.a),i:iLink,dirAtoB,dv:0};
   });
 
-  return {nodes,branches};
+  return {nodes,branches,notes};
 }
 
 function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find){
@@ -1182,6 +1317,167 @@ function recompute(){
   }
   draw();
 }
+
+
+/* ---------- Week 2: Self-test against hand calculations ---------- */
+/* Each circuit: parts use abstract node names; checks compare |value| with the hand-calculated answer. */
+const SELFTESTS=[
+ {n:'1. Series, equal R',hc:'I = 12/(1k+1k) = 6 mA; V(R2) = 6 V',
+  parts:[['V1','V','a','g',12],['R1','R','a','m',1000],['R2','R','m','g',1000]],gnd:'g',
+  chk:[['R1','i',0.006],['R2','dv',6]]},
+ {n:'2. Voltage divider',hc:'I = 12/3k = 4 mA; V(R2) = 4 mA·2k = 8 V',
+  parts:[['V1','V','a','g',12],['R1','R','a','m',1000],['R2','R','m','g',2000]],gnd:'g',
+  chk:[['R1','i',0.004],['R2','dv',8]]},
+ {n:'3. Parallel (KCL)',hc:'I1 = 9/300 = 30 mA; I2 = 9/600 = 15 mA; I(V1) = 45 mA',
+  parts:[['V1','V','a','g',9],['R1','R','a','g',300],['R2','R','a','g',600]],gnd:'g',
+  chk:[['R1','i',0.03],['R2','i',0.015],['V1','i',0.045]]},
+ {n:'4. Three in series',hc:'Rt = 650 Ω; I = 10/650 = 15.385 mA; V(R3) = 15.385 mA·330 = 5.077 V',
+  parts:[['V1','V','a','g',10],['R1','R','a','x',100],['R2','R','x','y',220],['R3','R','y','g',330]],gnd:'g',
+  chk:[['R1','i',10/650],['R3','dv',10/650*330]]},
+ {n:'5. Series-parallel',hc:'R2‖R3 = 2k‖2k = 1k; Rt = 2k; I = 6 mA; V(par) = 6 V; 3 mA each',
+  parts:[['V1','V','a','g',12],['R1','R','a','m',1000],['R2','R','m','g',2000],['R3','R','m','g',2000]],gnd:'g',
+  chk:[['R1','i',0.006],['R2','i',0.003],['R3','dv',6]]},
+ {n:'6. Balanced bridge',hc:'V(L) = 10·2k/3k = 6.667 V = V(R) = 10·4k/6k; so I(R5) = 0',
+  parts:[['V1','V','t','g',10],['R1','R','t','l',1000],['R3','R','l','g',2000],['R2','R','t','r',2000],['R4','R','r','g',4000],['R5','R','l','r',500]],gnd:'g',
+  chk:[['R5','i',0],['R3','dv',20/3],['R1','i',10/3000]]},
+ {n:'7. Two sources',hc:'(15−V)/1k + (5−V)/1k = V/2k → V = 8 V; I(R1) = 7 mA; I(R2) = 4 mA; I(R3) = 3 mA',
+  parts:[['V1','V','a','g',15],['R1','R','a','m',1000],['R2','R','m','g',2000],['R3','R','m','b',1000],['V2','V','b','g',5]],gnd:'g',
+  chk:[['R1','i',0.007],['R2','dv',8],['R3','i',0.003]]},
+ {n:'8. Current source',hc:'20 mA into 1k‖1k = 500 Ω → V = 10 V; 10 mA in each',
+  parts:[['I1','I','g','a',0.02],['R1','R','a','g',1000],['R2','R','a','g',1000]],gnd:'g',
+  chk:[['R1','dv',10],['R2','i',0.01]]},
+ {n:'9. Real battery',hc:'I = 12/(2+100+900) = 11.976 mA; V(R1) = 1.1976 V',
+  parts:[['V1','V','a','g',12,2],['R1','R','a','m',100],['R2','R','m','g',900]],gnd:'g',
+  chk:[['R1','i',12/1002],['R1','dv',12/1002*100]]},
+ {n:'10. Mixed V + I source',hc:'(10−V)/1k + 2 mA = V/2k → V = 8 V; I(R1) = 2 mA; I(R2) = 4 mA',
+  parts:[['V1','V','a','g',10],['R1','R','a','x',1000],['I1','I','g','x',0.002],['R2','R','x','g',2000]],gnd:'g',
+  chk:[['R1','i',0.002],['R2','i',0.004],['R2','dv',8]]}
+];
+/* Error-message tests: each must be rejected with the matching message (or accepted when expect is null). */
+const ERRTESTS=[
+ {n:'No ground',parts:[['V1','V','a','b',5],['R1','R','a','b',100]],gnd:null,expect:'Missing ground'},
+ {n:'Shorted source',parts:[['V1','V','a','g',5],['W1','W','a','g',0],['R1','R','a','g',100]],gnd:'g',expect:'Shorted source'},
+ {n:'Floating loop',parts:[['V1','V','a','g',5],['R1','R','a','g',100],['V2','V','p','q',3],['R2','R','p','q',50]],gnd:'g',expect:'Floating node'},
+ {n:'Source with loose end',parts:[['V1','V','a','g',5],['R1','R','a','m',100]],gnd:'g',expect:'Open circuit'},
+ {n:'Parallel ideal sources',parts:[['V1','V','a','g',5],['V2','V','a','g',9],['R1','R','a','g',100]],gnd:'g',expect:'Parallel voltage sources'},
+ {n:'Open switch (valid)',parts:[['V1','V','a','g',12],['SW1','S','a','m',0,0],['R1','R','m','g',1000]],gnd:'g',expect:null,chk:[['V1','i',0]]}
+];
+function buildTestCircuit(t){
+  const key=n=>'t_'+n+',0';
+  const cs=t.parts.map(p=>{
+    const c={id:p[0],t:p[1],a:key(p[2]),b:key(p[3]),v:p[4]};
+    if(p[1]==='S')c.closed=!!p[5];
+    if(p[1]==='V'&&p[5])c.rs=p[5];
+    return c;
+  });
+  return {cs,gs:t.gnd?[key(t.gnd)]:[]};
+}
+function runSelfTests(){
+  const saveC=comps,saveG=grounds;
+  const rows=[],errRows=[];
+  try{
+    SELFTESTS.forEach(t=>{
+      const {cs,gs}=buildTestCircuit(t);
+      comps=cs;grounds=new Set(gs);
+      let res=null,err='';
+      try{res=solve()}catch(e){err=String(e)}
+      t.chk.forEach(([id,what,exp])=>{
+        let got=NaN;
+        if(res){const b=res.branches.find(x=>x.id===id);if(b)got=Math.abs(what==='i'?b.i:b.dv)}
+        const tol=Math.max(1e-9,Math.abs(exp)*1e-6);
+        rows.push({n:t.n,hc:t.hc,q:id+(what==='i'?' current':' voltage'),unit:what==='i'?'A':'V',exp,got,ok:Math.abs(got-exp)<=tol,err});
+      });
+    });
+    ERRTESTS.forEach(t=>{
+      const {cs,gs}=buildTestCircuit(t);
+      comps=cs;grounds=new Set(gs);
+      let res=null,err='';
+      try{res=solve()}catch(e){err=String(e)}
+      let ok;
+      if(t.expect)ok=!res&&err.startsWith(t.expect);
+      else ok=!!res&&t.chk.every(([id,w,e])=>{const b=res.branches.find(x=>x.id===id);return b&&Math.abs(Math.abs(w==='i'?b.i:b.dv)-e)<1e-9});
+      errRows.push({n:t.n,expect:t.expect||'solves, I = 0',got:t.expect?(err||'(no error)'):(res?'solved, I = 0':err),ok});
+    });
+  }finally{comps=saveC;grounds=saveG}
+  return {rows,errRows};
+}
+function renderSelfTests(){
+  const {rows,errRows}=runSelfTests();
+  const pass=rows.filter(r=>r.ok).length,ePass=errRows.filter(r=>r.ok).length;
+  const circuits=new Set(rows.map(r=>r.n)).size;
+  const okCircuits=new Set(rows.map(r=>r.n)).size-new Set(rows.filter(r=>!r.ok).map(r=>r.n)).size;
+  const all=pass===rows.length&&ePass===errRows.length;
+  let last='';
+  $('selftest').style.display='block';
+  $('selftest').innerHTML=`<h2>Self-Test: Solver vs Hand Calculations <span class="summary-pill ${all?'ok':'bad'}">${all?'ALL PASS':'FAILURES'}</span></h2>`+
+   `<p class="mut">${okCircuits}/${circuits} circuits match, ${pass}/${rows.length} checks pass; ${ePass}/${errRows.length} error cases behave correctly.</p>`+
+   '<div class="tbl"><table><tr><th>Circuit</th><th>Hand calculation</th><th>Check</th><th>Expected</th><th>Solver</th><th></th></tr>'+
+   rows.map(r=>{const first=r.n!==last;last=r.n;
+     return `<tr><td>${first?esc(r.n):''}</td><td class="hc mut">${first?esc(r.hc):''}</td><td>${esc(r.q)}</td><td>${fmt(r.exp,r.unit)}</td><td class="num">${isNaN(r.got)?esc(r.err||'n/a'):fmt(r.got,r.unit)}</td><td class="${r.ok?'ok':'bad'}">${r.ok?'✔':'✘'}</td></tr>`}).join('')+
+   '</table></div>'+
+   '<h2 style="margin-top:14px">Error Messages</h2><div class="tbl"><table><tr><th>Case</th><th>Expected</th><th>Solver says</th><th></th></tr>'+
+   errRows.map(r=>`<tr><td>${esc(r.n)}</td><td class="mut">${esc(r.expect)}</td><td class="hc">${esc(r.got)}</td><td class="${r.ok?'ok':'bad'}">${r.ok?'✔':'✘'}</td></tr>`).join('')+
+   '</table></div>';
+  $('selftest').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('selftest-btn').onclick=renderSelfTests;
+
+
+/* ---------- Quick value editor (sits right under the board) ---------- */
+let qeKey='',qeUndo=false;
+const QCHIPS={R:['100','220','470','1k','2.2k','4.7k','10k'],V:['1.5','3','5','9','12','24'],I:['1m','5m','10m','20m','100m']};
+const QINFO={R:['Resistance','Ω'],V:['Voltage','V'],I:['Current','A']};
+function renderQuick(){
+  const box=$('qedit');
+  const c=comps.find(x=>x.id===sel);
+  if(!c||c.t==='W'){qeKey='';box.innerHTML='';return}
+  const key=c.id+'|'+c.t+'|'+(c.t==='S'?c.closed:'');
+  if(c.t==='S'){
+    if(key===qeKey)return;
+    qeKey=key;
+    box.innerHTML=`<div class="qin"><div class="qt">${esc(c.id)} · Switch</div><div class="qrow"><button type="button" id="qtog" style="flex:1">${c.closed?'Open Switch':'Close Switch'}</button></div></div>`;
+    return;
+  }
+  const [lab,unit]=QINFO[c.t];
+  if(key===qeKey){
+    const inp=$('qv');
+    if(inp&&document.activeElement!==inp)inp.value=shortVal(c.v);
+    return;
+  }
+  qeKey=key;
+  box.innerHTML=`<div class="qin"><div class="qt">✎ ${esc(c.id)} · ${lab} (tap to change)</div>`+
+    `<div class="qrow"><div class="qfield" id="qfield"><input id="qv" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${lab}" value="${shortVal(c.v)}"><span class="qunit">${unit}</span></div>`+
+    `<button type="button" id="qset" class="run">Set</button></div>`+
+    `<div class="chips">${QCHIPS[c.t].map(v=>`<button type="button" data-qv="${v}">${v}</button>`).join('')}</div>`+
+    `<div class="qhint" id="qhint">Type any value: 4.7k, 2M, 4k7, 20m, 10u, 1e3. It applies as you type.</div></div>`;
+}
+function qeApply(raw,final){
+  const c=comps.find(x=>x.id===sel);
+  if(!c||c.t==='W'||c.t==='S')return;
+  const v=parseVal(raw);
+  const bad=v===null||(c.t==='R'&&v<=0);
+  const f=$('qfield'),h=$('qhint');
+  if(f)f.classList.toggle('bad',bad&&!!String(raw).trim());
+  if(bad){
+    if(h){h.classList.add('err');h.textContent=c.t==='R'&&v!==null?'Resistance must be greater than 0.':'Not a valid number. Examples: 4.7k, 2M, 20m, 10u.'}
+    return;
+  }
+  if(h){h.classList.remove('err');h.textContent=`${c.id} = ${fmt(v,QINFO[c.t][1])}`}
+  if(c.v===v)return;
+  if(!qeUndo){pushUndo();qeUndo=true}
+  c.v=v;infoMsg='';
+  recompute();
+}
+$('qedit').addEventListener('input',e=>{if(e.target.id==='qv')qeApply(e.target.value,false)});
+$('qedit').addEventListener('change',e=>{if(e.target.id==='qv'){qeApply(e.target.value,true);qeUndo=false}});
+$('qedit').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='qv'){qeApply(e.target.value,true);qeUndo=false;e.target.blur()}});
+$('qedit').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const c=comps.find(x=>x.id===sel);if(!c)return;
+  if(t.id==='qset'){qeApply($('qv').value,true);qeUndo=false;$('qv').blur()}
+  else if(t.dataset.qv){qeUndo=false;$('qv').value=t.dataset.qv;qeApply(t.dataset.qv,true);qeUndo=false}
+  else if(t.id==='qtog'&&c.t==='S'){pushUndo();c.closed=!c.closed;recompute()}
+});
 
 /* ---------- 4. Interaction & Events (Click + Drag-to-Dot Snap) ---------- */
 let drag=null,suppressNextClick=false;
@@ -1580,6 +1876,61 @@ document.addEventListener('keydown',e=>{
     }else{tool='del';pending=null;draw()}
   }else if(k==='r'&&sel){applyRotate(e.shiftKey?-1:1)}
 });
+
+
+
+// Target Current Chooser: calculates Rtotal = V/I and builds a matching circuit.
+$('choose-current').onclick=()=>{
+  const voltage=Number($('quick-voltage').value);
+  const target=Number($('target-current').value);
+  const unit=$('target-current-unit').value;
+  const rs=Number($('target-source-rs').value);
+  const topology=$('quick-topology').value;
+  const n=Number($('quick-count').value);
+  const out=$('current-result');
+  const current=target*(unit==='mA'?1e-3:unit==='uA'?1e-6:1);
+  if(!Number.isFinite(voltage)||voltage<=0||!Number.isFinite(current)||current<=0||!Number.isFinite(rs)||rs<0){
+    out.textContent='Please enter a positive source voltage and target current, and a non-negative internal resistance.';
+    return;
+  }
+  const totalR=voltage/current-rs;
+  if(totalR<=0){
+    out.textContent='This target current is not achievable with the entered source voltage and internal resistance. Increase voltage or choose a lower target current.';
+    return;
+  }
+  const eachR=topology==='series'?totalR/n:totalR*n;
+  $('quick-r1').value=Number(eachR.toPrecision(6));
+  $('quick-r2').value=Number(eachR.toPrecision(6));
+  $('quick-r3').value=Number(eachR.toPrecision(6));
+  // Build a simple, fully connected schematic on the existing grid.
+  pushUndo();
+  const xPositions=n===1?[7]:n===2?[5,9]:[4,7,10];
+  const yTop=2,yBottom=6;
+  const next=[];
+  next.push({id:'V1',t:'V',a:'1,2',b:'1,6',v:voltage,rs});
+  if(topology==='series'){
+    let prev='1,2';
+    xPositions.forEach((x,i)=>{
+      const left=`${x-1},2`,right=`${x+1},2`;
+      if(prev!==left)next.push({id:`W${i+1}`,t:'W',a:prev,b:left,v:0});
+      next.push({id:`R${i+1}`,t:'R',a:left,b:right,v:eachR,sym:resStyle});
+      prev=right;
+    });
+    next.push({id:'W'+(n+1),t:'W',a:prev,b:'13,2',v:0});
+    next.push({id:'W'+(n+2),t:'W',a:'13,2',b:'13,6',v:0});
+    next.push({id:'W'+(n+3),t:'W',a:'13,6',b:'1,6',v:0});
+  }else{
+    next.push({id:'W1',t:'W',a:'1,2',b:'13,2',v:0});
+    next.push({id:'W2',t:'W',a:'1,6',b:'13,6',v:0});
+    xPositions.forEach((x,i)=>next.push({id:`R${i+1}`,t:'R',a:`${x},2`,b:`${x},6`,v:eachR,sym:resStyle}));
+  }
+  comps=next;grounds=new Set(['1,6']);sel=null;pending=null;running=true;
+  infoMsg='Built circuit for selected target current.';
+  recompute();
+  const actualTotal=topology==='series'?n*eachR:eachR/n;
+  const actualCurrent=voltage/(actualTotal+rs);
+  out.innerHTML=`<strong>Calculated successfully.</strong><br>Required total load resistance: <strong>${fmt(totalR,'Ω')}</strong><br>Each resistor (${topology}): <strong>${fmt(eachR,'Ω')}</strong><br>Expected source current: <strong>${fmt(actualCurrent,'A')}</strong><br>Target current: <strong>${fmt(current,'A')}</strong>`;
+};
 
 draw();
 </script>
