@@ -167,9 +167,24 @@ already built, the points do not connect. Fix this.
 
 ---
 
+### Prompt 2.5: power total shows MW instead of mW
+
+```
+[Screenshot of the Power Balance card] Why does it show the total power as
+MW? It should show mW. Please help.
+```
+
+**What I got:** The calculation was correct (48 mW, matching 12 V x 4 mA). The wrong unit was only a display problem. The "Power Balance" heading is styled in capital letters, and the total badge sits inside that heading, so it inherited the capitals and "mW" appeared as "MW" (which looks like megawatts). The AI added one CSS rule so the badge keeps its original letter case.
+
+**Test:** 12 V source with R1 = 1k and R2 = 2k. Hand calculation: I = 4 mA, P(V1) = 12 V x 4 mA = 48 mW, P(R1) = 4 mA squared x 1k = 16 mW, P(R2) = 4 mA squared x 2k = 32 mW, total 48 mW. The badge now shows "Total: 48 mW".
+
+**Worked?** Yes. Only the display changed; the Self-Test still passes.
+
+---
+
 ## Summary so far
 
 | Week | Prompts | Worked |
 |------|---------|--------|
 | 1 | 1 | 1 |
-| 2 | 4 | 4 |
+| 2 | 5 | 5 |
