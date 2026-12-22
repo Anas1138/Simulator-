@@ -182,9 +182,30 @@ MW? It should show mW. Please help.
 
 ---
 
+### Prompt 2.6: instructor feedback, clicking exactly on the end of a part
+
+```
+My instructor's feedback says: "When I clicked exactly on the end of a part to
+start a new part there, nothing happened; I had to click slightly to one side.
+The part's line covers the dot, so let clicks pass through part lines while a
+placing tool is chosen." Solve this problem and give me a new index.html with
+the same name.
+```
+
+**What I got:** The fix from Prompt 2.4 was checked against the instructor's exact case. While a placing tool is active (Wire, Resistor, Switch, Ground, Source), the lines of existing wires and parts ignore clicks, and the grid points stay on top. A click on the exact end of a part now starts the new part there.
+
+**Test:** A circuit with a source, wires, a resistor and a switch. For each of the 5 placing tools, I clicked or tapped the exact end of an existing part at 5 different points, with both mouse and touch (25 checks each).
+
+- Before the fix: 0 of 25 worked (the click landed on the part's line).
+- After the fix: 25 of 25 worked, and the new part started exactly on that point.
+
+**Worked?** Yes. The Self-Test and all presets still pass.
+
+---
+
 ## Summary so far
 
 | Week | Prompts | Worked |
 |------|---------|--------|
 | 1 | 1 | 1 |
-| 2 | 5 | 5 |
+| 2 | 6 | 6 |
