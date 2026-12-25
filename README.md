@@ -1,10 +1,10 @@
-# Simulator-# DC Circuit Simulator
+# DC Circuit Simulator
 
 A DC circuit simulator that runs in a web browser (plain HTML, CSS and JavaScript).
 
 Live link: [https://anas1138.github.io/Simulator-/](https://anas1138.github.io/Simulator-/)
 
-## Current stage: Solver
+## Current stage: Editor and Animation
 
 - Schematic editor: place a DC voltage source, current source, resistors, ground and switch on a grid, connect them with wires, rotate, delete, undo, save and load
 - Set values by typing (for example `4.7k`, `2M`, `4k7`, `20m`, `10u`) or with quick-value buttons; the result updates as you type
@@ -14,7 +14,12 @@ Live link: [https://anas1138.github.io/Simulator-/](https://anas1138.github.io/S
 - Clear errors for a missing ground, floating node, open circuit, shorted source and two ideal voltage sources in parallel
 - An open switch is handled correctly (no current flows, no false error)
 - Self-Test button: compares the solver with 10 hand-calculated circuits and 6 error cases
-- Example circuits, export a picture, print
+- Switch: a Switches panel with big Open and Closed buttons that work while running, choose the state of a new switch, or click or tap it to flip, also while the circuit runs (open = 0 mA, closed = 6 mA in the 12 V, 1k + 1k test)
+- Moving dots show the current direction and move faster for more current, with live labels on every part showing current and the voltage across it (for example 6 mA · 6 V)
+- Rotate a part, or rotate the whole circuit (90° or 180°), delete, undo, save to a file and load it back (same circuit, same answer)
+- Example "Switch Demo": 12 V, 1k + 1k, closed 6 mA and open 0 mA, flipped while running
+- Meters: an ammeter (reads current in series) and a voltmeter (reads voltage across a part, does not load the circuit)
+- Extras: current source, power table, image export, example circuits, print
 
 ## Self-Test (hand calculation vs simulator)
 
@@ -35,9 +40,8 @@ Live link: [https://anas1138.github.io/Simulator-/](https://anas1138.github.io/S
 
 - [x] Setup: series circuit, 12 V with two 1 kΩ gives 6 mA
 - [x] Solver: series, parallel, mixed and bridge circuits solved, 10 circuits match hand calculations
-- [ ] Editor
-- [ ] Animation
+- [x] Editor: rotate, delete, undo, save and load
+- [x] Animation: moving current dots, live labels, switch that flips while running
 - [ ] Finish
 
 Built with an AI assistant. See PROMPTS.md.
-
