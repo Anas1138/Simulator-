@@ -203,9 +203,154 @@ the same name.
 
 ---
 
+### Prompt 2.7: Part 2 checklist (editor and animation) from the instructor
+
+```
+My instructor's Part 2 checklist (editor and animation): rotate, delete and
+undo, save / reload / load (same circuit, same answer); switch open 0 mA,
+closed 6 mA, flips while running; moving current dots (direction, faster for
+more current) and live V/I labels; one extra. Check every item in my
+simulator and fix what does not work.
+```
+
+**What I got:** Each item was tested in the browser with a 12 V source, a switch and two 1 kΩ resistors in series.
+
+- Rotate: the selected part turns 90 degrees. Works.
+- Delete and Undo: 5 parts, delete gives 4, undo gives 5 again. Works.
+- Save, Clear, Load: the same node voltages (0 V, 12 V, 6 V) after loading the saved file. Works.
+- Moving dots and live labels: the dots follow the current direction, and the speed grows with current (cycle time 0.83 s at 6 mA, 0.63 s at 8 mA). Labels show the live current (6 mA) and voltage. Works.
+- Extras already in the project: current source, power table, image export, example circuits.
+- **Switch bug found and fixed:** with a mouse, clicking a switch only selected it and did not flip it (the click event never arrived because the drawing is redrawn on mouse press). On a phone it worked. Now a plain press and release on a switch flips it with mouse and touch, also while running. Dragging a switch does not flip it, and Undo reverts a flip.
+
+**Test:** 12 V, 1k + 1k with the switch. Hand calculation: closed I = 12 / 2k = 6 mA, open I = 0 mA. Simulator, with mouse and touch: tap 1 = 0 mA, tap 2 = 6 mA, tap 3 = 0 mA.
+
+**Worked?** Yes. The Self-Test, the presets and the placing-tool test (25 of 25) still pass.
+
+---
+
+### Prompt 2.8: rotate the whole circuit
+
+```
+Give me the index.html in which I can rotate the circuit.
+```
+
+**What I got:** Two new buttons next to "Rotate 90°". "Rotate 90°" still turns only the selected part. "Rotate Circuit" turns the whole circuit 90° clockwise, and "Circuit 180°" turns it upside down. Parts, wires and ground move together and stay connected. The circuit is re-centred on the grid, Undo reverts a rotation, and if a circuit is too wide to turn 90° on the 15 x 8 grid a message says so and suggests narrowing it or using 180°.
+
+**Test:** All 6 example circuits (divider, parallel, bridge, super, battery, Norton). After each 90° turn the node voltages stayed identical, four turns gave back the same shape, 180° kept the same answer, every part stayed inside the grid, and Undo restored the previous position.
+
+**Worked?** Yes. The Self-Test, the placing-tool test and the switch test still pass.
+
+---
+
+### Prompt 2.9: Rotate 90 button should rotate the circuit
+
+```
+Rotate 90°. (The Rotate 90° button was greyed out and did nothing until a part
+was selected. I want it to rotate the circuit.)
+```
+
+**What I got:** The existing "Rotate 90°" button now works in two ways. With a part selected, it turns only that part. With nothing selected, it turns the whole circuit 90° clockwise. The R key does the same. The button is only disabled when the board is empty.
+
+**Test:** Divider example, nothing selected: one tap turns the whole circuit and the node voltages stay the same. With R1 selected: only R1 changes. Key R with nothing selected: the circuit turns. Empty board: button disabled.
+
+**Worked?** Yes. The Self-Test and the earlier tests still pass.
+
+---
+
+### Prompt 2.10: live V/I labels
+
+```
+Live V/I labels
+(from the instructor's Part 2 list: moving current dots and live V/I labels)
+```
+
+**What I got:** Before, a part only showed its current, and nothing at all when the current was zero (an open switch showed no label). Now every part (resistor, switch, current source) shows both the live current and the voltage across it, for example "6 mA · 6 V". The voltage source shows its current. Zero current shows "0 mA" instead of nothing. All labels update live when a value changes or the switch is flipped.
+
+**Test:** 12 V, switch, R1 = 1k, R2 = 1k in series.
+Hand calculation, switch closed: I = 6 mA, V(R1) = V(R2) = 6 V, V(switch) = 0 V. Simulator: "6 mA · 6 V" on both resistors and "6 mA · 0 V" on the switch.
+Switch open: I = 0 mA and the full 12 V is across the switch. Simulator: "0 mA · 12 V" on the switch, "0 mA" on the others.
+R2 changed to 2k: I = 12 / 3k = 4 mA, V(R1) = 4 V, V(R2) = 8 V. Simulator: "4 mA · 4 V" and "4 mA · 8 V".
+
+**Worked?** Yes.
+
+---
+
+### Prompt 2.11: switch options Open or Closed
+
+```
+Make the options in the switch open or close.
+```
+
+**What I got:** The switch used one toggle button that said "Open Switch" or "Close Switch", which was confusing. Now there are clear options:
+
+- A two-button choice "Open (0 mA)" and "Closed" under the schematic and in the Properties panel. The active state is highlighted, and tapping the state it already has changes nothing.
+- A dropdown "Closed / Open" next to the Switch tool that sets the state of a new switch when it is placed.
+- Tapping the switch on the schematic still flips it, also while running.
+
+**Test:** 12 V, switch, R1 = 1k, R2 = 1k in series. Hand calculation: closed 12 V / 2k = 6 mA, open 0 mA. Simulator, mouse and touch: Open gives 0 mA, Open again stays 0 mA, Closed gives 6 mA, in both places. New switch placed with the dropdown on Open is open, and with Closed is closed.
+
+**Worked?** Yes. The Self-Test and the earlier tests still pass.
+
+---
+
+### Prompt 2.12: ready example for "open 0 mA, closed 6 mA, flips while running"
+
+```
+[Screenshot of the instructor's Part 2 list] Look at the 2nd point: Switch:
+open 0 mA, closed 6 mA, flips while running.
+```
+
+**What I got:** The switch already worked, but no example circuit gave exactly 6 mA (the divider example gives 4 mA). The AI added an example "0. Switch Demo (12 V, 1k + 1k: closed 6 mA, open 0 mA)" to the example list. One tap loads the circuit and starts it running.
+
+**Test:** Hand calculation: closed I = 12 V / (1k + 1k) = 6 mA, open I = 0 mA. Simulator, mouse and touch: loaded = 6 mA (N1 = 12 V, N2 = 6 V), tap on the switch = 0 mA (label "0 mA · 12 V" on the switch), tap again = 6 mA. All while running.
+
+**Worked?** Yes. The Self-Test and the earlier tests still pass.
+
+---
+
+### Prompt 2.13: flips while running did not work on my phone
+
+```
+Flips while running.
+(The switch did not flip for me when I tapped it on my phone while the
+circuit was running.)
+```
+
+**What I got:** On a phone the schematic is small, so the tap area of the switch was only about 9 pixels wide, and a small finger movement can cancel a tap. The AI made two changes:
+
+- A new "Switches" panel directly under the schematic. Every switch in the circuit gets big Open and Closed buttons with its live reading (for example "6 mA · 0 V"). It works while the circuit is running and needs no precise tap on the drawing.
+- The tap area of every part on the schematic is wider.
+
+**Test:** "Switch Demo" example, 12 V, 1k + 1k. Hand calculation: closed 6 mA, open 0 mA. Simulator, mouse and touch, while running: loaded = 6 mA, Open button = 0 mA (reading "0 mA · 12 V"), Closed button = 6 mA.
+
+**Worked?** Yes. The Self-Test and the earlier tests still pass.
+
+---
+
+### Prompt 2.14: add meters (point 4 of the instructor's list)
+
+```
+Add the meters, ammeter and so on, that are mentioned in the 4th point.
+```
+
+**What I got:** Two new tools in the toolbar, with a new example "00. Meters Demo".
+
+- **Ammeter (A):** placed in series. It acts like an ideal wire (no voltage drop) and shows the current through it, live.
+- **Voltmeter (V):** placed across two points. It does not change the circuit (ideal, infinite resistance) and shows the voltage between its two ends, live. A voltmeter that is not connected to the circuit says "not connected" instead of a wrong 0 V.
+- Both can be rotated, deleted, saved and loaded. Meters are not counted as switches, and they do not appear in the power table. The result table lists the voltmeter reading.
+
+**Test:** 12 V, ammeter, R1 = 1k, R2 = 2k in series, voltmeter across R2.
+Hand calculation: I = 12 / 3k = 4 mA, V(R2) = 4 mA x 2k = 8 V.
+Simulator: ammeter 4 mA, voltmeter 8 V, and R1, R2 still carry 4 mA (the voltmeter did not change the circuit).
+Built by hand with the tools: 10 V, ammeter, R1 = 1k, R2 = 1k, voltmeter across R1. Hand calculation: I = 5 mA, V(R1) = 5 V. Simulator: 5 mA and 5 V.
+
+**Worked?** Yes, with mouse and touch. The Self-Test and the earlier tests still pass.
+
+---
+
 ## Summary so far
 
 | Week | Prompts | Worked |
 |------|---------|--------|
 | 1 | 1 | 1 |
-| 2 | 6 | 6 |
+| 2 | 14 | 14 |
