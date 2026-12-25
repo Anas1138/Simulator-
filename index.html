@@ -252,7 +252,7 @@ svg text.nv{fill:var(--ok);font-weight:700;font-size:12px;paint-order:stroke fil
 .sel line.i-shaft{stroke:var(--acc-bright)!important}
 .sel polygon.i-arrow{fill:var(--acc-bright)!important;stroke:var(--acc-bright)!important}
 .sel text.lbl{fill:var(--acc-bright)}
-svg line.hit{stroke:transparent;stroke-width:20;cursor:grab}
+svg line.hit{stroke:transparent;stroke-width:32;cursor:grab}
 .dragging svg line.hit{cursor:grabbing}
 .dragging .sel line:not(.hit),.dragging .sel rect,.dragging .sel polyline,.dragging .sel circle.body{stroke:var(--acc-bright)!important}
 .ep-handle{fill:#0b111e;stroke:var(--acc-bright);stroke-width:2.2;cursor:move;transition:r .1s,fill .1s}
@@ -543,6 +543,24 @@ td.neg{color:var(--acc-bright)}
 svg.place *{pointer-events:none}
 svg.place .pth{pointer-events:all}
 .card h2 .summary-pill{text-transform:none;letter-spacing:0}
+.seg{display:flex;gap:0;margin-top:8px;border:1px solid rgba(148,163,184,.4);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:42px;border:0;border-radius:0;background:#0d1728;color:var(--mut);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.seg button+button{border-left:1px solid rgba(148,163,184,.4)}
+.seg button.on{background:linear-gradient(135deg,rgba(52,211,153,.35),rgba(56,189,248,.3));color:var(--fg)}
+.seg button[data-sw="open"].on{background:linear-gradient(135deg,rgba(251,113,133,.35),rgba(251,191,36,.25))}
+.swrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.swrow .swname{font-weight:800;min-width:44px}
+.swrow .swlive{flex:1;font-size:12.5px;color:var(--flow);white-space:nowrap}
+.swrow .seg{flex:0 0 52%;margin-top:0}
+#swpanel .qt{margin-bottom:0}
+.chkrow{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+#check-card select,#check-card input{font:inherit;font-size:16px;color:var(--fg);background:#0d1728;border:1px solid rgba(148,163,184,.35);border-radius:9px;padding:9px 10px;min-width:0}
+#check-card #chk-q{flex:1}
+#check-card #chk-val{flex:1;width:100%}
+#check-card #chk-go{min-height:42px;padding:0 16px;font-weight:700}
+.chkmsg{margin-top:10px;font-weight:700;font-size:14px;min-height:20px}
+.chkmsg.ok{color:#34d399}.chkmsg.bad{color:#fb7185}.chkmsg.info{color:#93c5fd}
+#chk-show{margin-top:8px;min-height:36px;font-size:13px}
 </style>
 </head>
 <body>
@@ -553,6 +571,8 @@ svg.place .pth{pointer-events:all}
     <label for="preset-sel" style="margin:0">Course Circuits:</label>
     <select id="preset-sel" aria-label="Load course circuit">
       <option value="">-- Choose Example --</option>
+      <option value="meters">00. Meters Demo (ammeter 4 mA, voltmeter 8 V)</option>
+      <option value="switchdemo">0. Switch Demo (12 V, 1k + 1k: closed 6 mA, open 0 mA)</option>
       <option value="divider">1. Voltage Divider &amp; Switch</option>
       <option value="parallel">2. Parallel Branches (KCL)</option>
       <option value="bridge">3. Wheatstone Bridge</option>
@@ -635,10 +655,17 @@ svg.place .pth{pointer-events:all}
    </select>
  </span>
  <button data-tool="W" title="Place Ideal Wire (4)">Wire</button>
- <button data-tool="S" title="Place SPST Switch (5)">Switch</button>
+ <span class="split-tool" id="sw-group">
+   <button data-tool="S" title="Place SPST Switch (5)">Switch</button>
+   <select id="sw-state" title="State of a newly placed switch" aria-label="State of a new switch"><option value="closed">Closed</option><option value="open">Open</option></select>
+ </span>
+ <button data-tool="A" title="Place Ammeter: connect it in series, it reads the current (8)">Ammeter</button>
+ <button data-tool="M" title="Place Voltmeter: connect it across a part, it reads the voltage (9)">Voltmeter</button>
  <button data-tool="G" title="Toggle Ground Reference (6)">Ground</button>
  <span class="sep"></span>
- <button id="rot" title="Rotate selected part 90° clockwise through all 4 directions (R)">Rotate 90° ↻</button>
+ <button id="rot" title="Rotate the selected part 90° clockwise. With nothing selected, rotates the whole circuit (R)">Rotate 90° ↻</button>
+ <button id="rot-all" type="button" title="Rotate the whole circuit 90° clockwise">Rotate Circuit ↻</button>
+ <button id="rot-all-180" type="button" title="Turn the whole circuit upside down (180°)">Circuit 180°</button>
  <button data-tool="del" class="danger" title="Delete part or ground (7)">Delete</button>
  <button id="undo" title="Undo last change (Ctrl+Z)">Undo</button>
  <button id="clear" class="danger">Clear</button>
@@ -652,12 +679,14 @@ svg.place .pth{pointer-events:all}
 </div>
 
 <div class="board"><svg id="svg" viewBox="0 0 760 410" aria-label="Circuit grid"></svg></div>
+<div class="qedit" id="swpanel"></div>
 <div class="qedit" id="qedit" aria-live="polite"></div>
 
 <div class="info">
  <div class="card" id="props"></div>
  <div class="card" id="out"><h2>Node Voltages &amp; Currents</h2><p class="mut">Press <strong>Run</strong> to solve. Click any switch while running to flip it live.</p></div>
  <div class="card" id="pwr-card"><h2>Power Balance Table</h2><p class="mut">Run the simulation to inspect power delivered vs. dissipated (P = V·I).</p></div>
+ <div class="card" id="check-card"></div>
 </div>
 <section class="card" id="selftest" style="display:none" aria-live="polite"></section>
 </main>
@@ -674,7 +703,7 @@ let comps=[
   {id:'W1',t:'W',a:'9,5',b:'2,5',v:0}
 ];
 let grounds=new Set(['2,5']);
-const count={V:2,I:1,R:3,W:2,S:2};
+const count={V:2,I:1,R:3,W:2,S:2,A:1,M:1};
 const undoStack=[];
 
 const px=k=>{const [x,y]=k.split(',').map(Number);return [M+x*S,M+y*S]};
@@ -702,6 +731,29 @@ function undo(){
 
 /* ---------- Course Circuit Presets ---------- */
 const PRESETS={
+  meters:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,5',v:12},
+      {id:'A1',t:'S',a:'2,2',b:'5,2',v:0,closed:true,meter:'A'},
+      {id:'R1',t:'R',a:'5,2',b:'9,2',v:1000},
+      {id:'R2',t:'R',a:'9,2',b:'9,5',v:2000},
+      {id:'W1',t:'W',a:'9,5',b:'2,5',v:0},
+      {id:'W2',t:'W',a:'9,2',b:'12,2',v:0},
+      {id:'M1',t:'M',a:'12,2',b:'12,5',v:0},
+      {id:'W3',t:'W',a:'12,5',b:'9,5',v:0}
+    ],
+    grounds:['2,5']
+  },
+  switchdemo:{
+    comps:[
+      {id:'V1',t:'V',a:'2,2',b:'2,5',v:12},
+      {id:'SW1',t:'S',a:'2,2',b:'5,2',v:0,closed:true},
+      {id:'R1',t:'R',a:'5,2',b:'9,2',v:1000},
+      {id:'R2',t:'R',a:'9,2',b:'9,5',v:1000},
+      {id:'W1',t:'W',a:'9,5',b:'2,5',v:0}
+    ],
+    grounds:['2,5']
+  },
   divider:{
     comps:[
       {id:'V1',t:'V',a:'2,2',b:'2,5',v:12},
@@ -855,6 +907,15 @@ function rotateComp(c,steps=1){
 }
 
 /* ---------- 2. Rendering ---------- */
+/* Live label text for a part: current and voltage across it (e.g. "6 mA · 6 V") */
+function liveText(c,br){
+  if(c.t==='M')return isFinite(br.dv)?fmt(br.dv,'V'):'not connected';
+  if(c.meter)return (Math.abs(br.i)<1e-12?'0 mA':fmt(Math.abs(br.i),'A'));
+  const i=Math.abs(br.i);
+  const iTxt=i<1e-12?'0 mA':fmt(i,'A');
+  if(c.t==='V')return iTxt;
+  return iTxt+' · '+fmt(Math.abs(br.dv||0),'V');
+}
 function compSVG(c){
   const [x1,y1]=px(c.a),[x2,y2]=px(c.b);
   const mx=(x1+x2)/2,my=(y1+y2)/2,L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;
@@ -874,6 +935,11 @@ function compSVG(c){
     }else{
       s+=`<g transform="translate(${mx} ${my}) rotate(${ang})"><line x1="${-L/2}" x2="${L/2}"/><rect class="r" x="-22" y="-8" width="44" height="16" rx="2"/></g>`;
     }
+  }else if(c.meter||c.t==='M'){
+    const letter=c.t==='M'?'V':'A',col=c.t==='M'?'#38bdf8':'#fbbf24';
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`+
+       `<circle class="body" cx="${mx}" cy="${my}" r="15" style="stroke:${col}"/>`+
+       `<text x="${mx}" y="${my+5}" style="text-anchor:middle;font-size:15px;font-weight:800;fill:${col}">${letter}</text>`;
   }else if(c.t==='S'){
     const lift=c.closed?0:-14;
     s+=`<g transform="translate(${mx} ${my}) rotate(${ang})">`+
@@ -898,13 +964,13 @@ function compSVG(c){
   if(c.t!=='W'){
     const isVert=Math.abs(uy)>Math.abs(ux);
     const nx=isVert?1:0,ny=isVert?0:-1;
-    const isCircle=c.t==='V'||c.t==='I';
+    const isCircle=c.t==='V'||c.t==='I'||c.t==='M'||!!c.meter;
     const pad=isVert?(isCircle?22:26):(isCircle?24:19);
     const lx=mx+nx*pad,ly=my+ny*pad;
     const anchor=isVert?'start':'middle';
     const unit=c.t==='R'?'Ω':c.t==='I'?'A':'V';
-    const valTxt=c.t==='S'?(c.closed?'CLOSED':'OPEN'):fmt(c.v,unit);
-    const cls=c.t==='S'?'sw-badge':'lbl';
+    const valTxt=c.meter?'AMMETER':c.t==='M'?'VOLTMETER':c.t==='S'?(c.closed?'CLOSED':'OPEN'):fmt(c.v,unit);
+    const cls=(c.t==='S'&&!c.meter)?'sw-badge':'lbl';
     s+=`<text class="${cls}" x="${lx}" y="${ly}" style="text-anchor:${anchor}">${esc(c.id)} · ${valTxt}</text>`;
   }
 
@@ -936,9 +1002,13 @@ function compSVG(c){
       const nx=isVert?-1:0,ny=isVert?0:1;
       const pad=isVert?20:18;
       const anchor=isVert?'end':'middle';
-      const liveTxt=c.t==='I'?fmt(Math.abs(br.dv),'V'):fmt(mag,'A');
-      s+=`<text class="live-i" x="${mx+nx*pad}" y="${my+ny*pad}" style="text-anchor:${anchor}">${liveTxt}</text>`;
+      s+=`<text class="live-i" x="${mx+nx*pad}" y="${my+ny*pad}" style="text-anchor:${anchor}">${liveText(c,br)}</text>`;
     }
+  }else if(br&&c.t!=='W'){
+    // zero current (for example an open switch): still show the live values
+    const isVert=Math.abs(uy)>Math.abs(ux);
+    const nx=isVert?-1:0,ny=isVert?0:1;
+    s+=`<text class="live-i" x="${mx+nx*(isVert?20:18)}" y="${my+ny*(isVert?20:18)}" style="text-anchor:${isVert?'end':'middle'}">${liveText(c,br)}</text>`;
   }
 
   let handles='';
@@ -986,11 +1056,12 @@ function draw(){
 
   const svg=$('svg');
   svg.innerHTML=s;
-  const modeCls=['V','I','R','W','S','G'].includes(tool)?'place':'edit';
+  const modeCls=['V','I','R','W','S','A','M','G'].includes(tool)?'place':'edit';
   svg.setAttribute('class',modeCls+(drag?' dragging':''));
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
   const isSrcActive=tool==='V'||tool==='I';
   $('src-group').classList.toggle('active',isSrcActive);
+  $('sw-group').classList.toggle('active',tool==='S');
   $('src-btn').classList.toggle('on',isSrcActive);
   $('src-btn').title=`Place DC ${srcType==='I'?'Current':'Voltage'} Source (2)`;
   $('src-style').value=srcType;
@@ -998,7 +1069,7 @@ function draw(){
   $('res-style').value=resStyle;
   $('undo').disabled=undoStack.length===0;
   const selObj=comps.find(x=>x.id===sel);
-  $('rot').disabled=!selObj;
+  $('rot').disabled=!selObj&&!comps.length&&!grounds.size;
 
   const runBtn=$('run');
   runBtn.textContent=running?'■ Stop Live':'▶ Run';
@@ -1035,10 +1106,13 @@ function draw(){
     if(selObj.t==='W'){
       pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(Ideal Wire)</span></h2>`+
         `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label></div>`+rotControls;
+    }else if(selObj.t==='M'||selObj.meter){
+      pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(${selObj.t==='M'?'Voltmeter':'Ammeter'})</span></h2>`+
+        `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label></div>`+rotControls;
     }else if(selObj.t==='S'){
       pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(SPST Switch)</span></h2>`+
         `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label>`+
-        `<button class="btn-sm" id="prop-tog">${selObj.closed?'Open Switch':'Close Switch'}</button></div>`+rotControls;
+        `</div><div class="seg" role="group" aria-label="Switch state"><button type="button" class="${selObj.closed?'':'on'}" data-sw="open" id="prop-sw-open">Open</button><button type="button" class="${selObj.closed?'on':''}" data-sw="closed" id="prop-sw-closed">Closed</button></div>`+rotControls;
     }else{
       const typeLabel=selObj.t==='V'?'DC Voltage Source':selObj.t==='I'?'DC Current Source':'Resistor';
       const valLabel=selObj.t==='V'?'Voltage (V)':selObj.t==='I'?'Current (A)':'Resistance (Ω)';
@@ -1064,6 +1138,8 @@ function draw(){
   }
 
   renderQuick();
+  renderSwitchPanel();
+  renderCheck();
   renderResults();
 }
 
@@ -1083,7 +1159,7 @@ function renderResults(){
     '<table><tr><th>Node</th><th>Voltage</th></tr>'+
     result.nodes.map(n=>`<tr><td>${n.name}</td><td class="num">${fmt(n.v,'V')}</td></tr>`).join('')+
     '</table><table style="margin-top:12px"><tr><th>Part</th><th>Flow</th><th>Current</th></tr>'+
-    result.branches.filter(b=>b.t!=='W').map(b=>`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
+    result.branches.filter(b=>b.t!=='W').map(b=>b.t==='M'?`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${isFinite(b.dv)?fmt(b.dv,'V'):'not connected'} (voltmeter)</td></tr>`:`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
     '</table>'+(result.notes&&result.notes.length?'<p class="mut" style="margin-top:8px;font-size:12px">ℹ '+result.notes.map(esc).join('<br>ℹ ')+'</p>':'');
 
   let pSup=0,pAbs=0;
@@ -1274,6 +1350,11 @@ function solve(){
       const dirAtoB=outI>=0?-1:1;
       return {id:c.id,t:'V',from:outI>=0?nName(c.b):nName(c.a),to:outI>=0?nName(c.a):nName(c.b),i:iSrc,dirAtoB,dv:c.v+(c.rs||0)*iSrc};
     }
+    if(c.t==='M'){
+      const known=k=>{const r=find(k);return r===gr||idx.has(r)};
+      const ok=known(c.a)&&known(c.b);
+      return {id:c.id,t:'M',from:ok?nName(c.a):'—',to:ok?nName(c.b):'—',i:0,dirAtoB:0,dv:ok?volt(c.a)-volt(c.b):NaN};
+    }
     if(c.t==='S'&&!c.closed){
       return {id:c.id,t:'S',from:nName(c.a),to:nName(c.b),i:0,dirAtoB:0,dv:volt(c.a)-volt(c.b)};
     }
@@ -1431,11 +1512,18 @@ function renderQuick(){
   const box=$('qedit');
   const c=comps.find(x=>x.id===sel);
   if(!c||c.t==='W'){qeKey='';box.innerHTML='';return}
+  if(c.t==='M'||c.meter){
+    const k2=c.id+'|meter';
+    if(k2===qeKey)return;
+    qeKey=k2;
+    box.innerHTML=`<div class="qin"><div class="qt">${c.t==='M'?'V':'A'} ${esc(c.id)} · ${c.t==='M'?'Voltmeter':'Ammeter'}</div><div class="qhint">${c.t==='M'?'Connect it across a part (in parallel). It reads the voltage between its two ends and does not change the circuit.':'Connect it in series with a part. It reads the current through it and acts like a wire.'}</div></div>`;
+    return;
+  }
   const key=c.id+'|'+c.t+'|'+(c.t==='S'?c.closed:'');
   if(c.t==='S'){
     if(key===qeKey)return;
     qeKey=key;
-    box.innerHTML=`<div class="qin"><div class="qt">${esc(c.id)} · Switch</div><div class="qrow"><button type="button" id="qtog" style="flex:1">${c.closed?'Open Switch':'Close Switch'}</button></div></div>`;
+    box.innerHTML=`<div class="qin"><div class="qt">${esc(c.id)} · Switch</div><div class="seg" role="group" aria-label="Switch state"><button type="button" class="${c.closed?'':'on'}" data-sw="open">Open (0 mA)</button><button type="button" class="${c.closed?'on':''}" data-sw="closed">Closed</button></div></div>`;
     return;
   }
   const [lab,unit]=QINFO[c.t];
@@ -1453,7 +1541,7 @@ function renderQuick(){
 }
 function qeApply(raw,final){
   const c=comps.find(x=>x.id===sel);
-  if(!c||c.t==='W'||c.t==='S')return;
+  if(!c||c.t==='W'||c.t==='S'||c.t==='M')return;
   const v=parseVal(raw);
   const bad=v===null||(c.t==='R'&&v<=0);
   const f=$('qfield'),h=$('qhint');
@@ -1476,7 +1564,125 @@ $('qedit').addEventListener('click',e=>{
   const c=comps.find(x=>x.id===sel);if(!c)return;
   if(t.id==='qset'){qeApply($('qv').value,true);qeUndo=false;$('qv').blur()}
   else if(t.dataset.qv){qeUndo=false;$('qv').value=t.dataset.qv;qeApply(t.dataset.qv,true);qeUndo=false}
-  else if(t.id==='qtog'&&c.t==='S'){pushUndo();c.closed=!c.closed;recompute()}
+  else if(t.dataset.sw&&c.t==='S'&&!c.meter){const want=t.dataset.sw==='closed';if(c.closed!==want){pushUndo();c.closed=want;recompute()}}
+});
+
+
+/* ---------- Rotate the whole circuit ---------- */
+function rotateCircuit(turns){
+  if(!comps.length&&!grounds.size){infoMsg='Nothing to rotate yet.';draw();return}
+  const pts=[];
+  comps.forEach(c=>{pts.push(c.a,c.b)});
+  grounds.forEach(g=>pts.push(g));
+  const xy=pts.map(k=>k.split(',').map(Number));
+  const minX=Math.min(...xy.map(q=>q[0])),maxX=Math.max(...xy.map(q=>q[0]));
+  const minY=Math.min(...xy.map(q=>q[1])),maxY=Math.max(...xy.map(q=>q[1]));
+  let f;
+  if(turns===2){
+    f=(x,y)=>[minX+maxX-x,minY+maxY-y];
+  }else{
+    const newW=maxY-minY,newH=maxX-minX;
+    if(newW>COLS-1||newH>ROWS-1){
+      infoMsg=`Circuit is ${maxX-minX+1} squares wide, but it must be at most ${ROWS-1} wide to turn 90° on this grid. Make it narrower, or use "Circuit 180°".`;
+      draw();return;
+    }
+    const offX=Math.floor((COLS-1-newW)/2),offY=Math.floor((ROWS-1-newH)/2);
+    f=(x,y)=>[offX+(maxY-y),offY+(x-minX)];
+  }
+  const mv=k=>{const [x,y]=k.split(',').map(Number);return f(x,y).join(',')};
+  pushUndo();
+  comps.forEach(c=>{c.a=mv(c.a);c.b=mv(c.b)});
+  grounds=new Set([...grounds].map(mv));
+  pending=null;
+  infoMsg=turns===2?'Circuit turned 180°.':'Circuit rotated 90° clockwise.';
+  recompute();
+}
+$('rot-all').onclick=()=>rotateCircuit(1);
+$('rot-all-180').onclick=()=>rotateCircuit(2);
+
+
+/* ---------- Live switch panel: big Open / Closed buttons that work while running ---------- */
+function renderSwitchPanel(){
+  const box=$('swpanel');
+  const sws=comps.filter(c=>c.t==='S'&&!c.meter);
+  if(!sws.length){box.innerHTML='';return}
+  box.innerHTML='<div class="qin"><div class="qt">⏻ Switches (tap Open or Closed, works while running)</div>'+
+    sws.map(c=>{
+      const br=running&&result&&result.branches.find(b=>b.id===c.id);
+      return `<div class="swrow"><span class="swname">${esc(c.id)}</span><span class="swlive">${br?liveText(c,br):''}</span>`+
+        `<div class="seg" role="group" aria-label="${esc(c.id)} state">`+
+        `<button type="button" class="${c.closed?'':'on'}" data-swid="${esc(c.id)}" data-sw="open">Open</button>`+
+        `<button type="button" class="${c.closed?'on':''}" data-swid="${esc(c.id)}" data-sw="closed">Closed</button></div></div>`;
+    }).join('')+'</div>';
+}
+$('swpanel').addEventListener('click',e=>{
+  const t=e.target.closest('button[data-swid]');if(!t)return;
+  const c=comps.find(x=>x.id===t.dataset.swid);if(!c||c.t!=='S'||c.meter)return;
+  const want=t.dataset.sw==='closed';
+  if(c.closed!==want){pushUndo();c.closed=want;infoMsg=`${c.id} set ${want?'CLOSED':'OPEN'}.`;recompute()}
+});
+
+
+/* ---------- Check my answer: compare a hand calculation with the simulator ---------- */
+const chk={q:'',val:'',unit:'',msg:'',cls:'',ref:null};
+const CHK_UNITS={V:[['V',1],['mV',1e-3],['kV',1e3]],A:[['mA',1e-3],['A',1],['µA',1e-6]]};
+function chkQuantities(){
+  const q=[];
+  if(!result)return q;
+  result.nodes.forEach(n=>q.push({key:'n:'+n.name,label:n.name+' voltage',kind:'V',val:n.v,signed:true}));
+  result.branches.forEach(b=>{
+    if(b.t==='W')return;
+    if(b.t==='M'){if(isFinite(b.dv))q.push({key:'v:'+b.id,label:b.id+' reading (voltage)',kind:'V',val:b.dv,signed:true});return}
+    q.push({key:'i:'+b.id,label:b.id+' current',kind:'A',val:Math.abs(b.i)});
+    if(b.t==='R'||b.t==='I'||b.t==='V')q.push({key:'v:'+b.id,label:b.id+' voltage across it',kind:'V',val:Math.abs(b.dv)});
+  });
+  return q;
+}
+function renderCheck(){
+  const box=$('check-card');
+  const qs=chkQuantities();
+  if(!qs.length){
+    box.innerHTML='<h2>Check My Answer</h2><p class="mut">Run a circuit, work it out by hand, then type your answer here and the simulator tells you if it is right.</p>';
+    return;
+  }
+  if(!qs.some(x=>x.key===chk.q)){chk.q=qs[0].key;chk.msg='';chk.cls='';chk.unit=''}
+  const cur=qs.find(x=>x.key===chk.q);
+  if(chk.msg&&chk.ref!==null&&Math.abs(cur.val-chk.ref)>1e-12){chk.msg='';chk.cls=''}   // circuit changed
+  const units=CHK_UNITS[cur.kind];
+  if(!units.some(u=>u[0]===chk.unit))chk.unit=cur.kind==='A'?'mA':'V';
+  box.innerHTML='<h2>Check My Answer</h2>'+
+    `<div class="chkrow"><select id="chk-q" aria-label="What did you calculate?">${qs.map(x=>`<option value="${esc(x.key)}"${x.key===chk.q?' selected':''}>${esc(x.label)}</option>`).join('')}</select></div>`+
+    `<div class="chkrow"><input id="chk-val" type="text" inputmode="decimal" autocomplete="off" placeholder="Your answer" aria-label="Your hand-calculated answer" value="${esc(chk.val)}">`+
+    `<select id="chk-unit" aria-label="Unit">${units.map(u=>`<option${u[0]===chk.unit?' selected':''}>${u[0]}</option>`).join('')}</select>`+
+    `<button id="chk-go" class="run" type="button">Check</button></div>`+
+    `<div id="chk-msg" class="chkmsg ${chk.cls}">${esc(chk.msg)}</div>`+
+    `<button id="chk-show" type="button">Show simulator answer</button>`;
+}
+function chkCurrent(){return chkQuantities().find(x=>x.key===chk.q)}
+$('check-card').addEventListener('change',e=>{
+  if(e.target.id==='chk-q'){chk.q=e.target.value;chk.msg='';chk.cls='';chk.unit='';renderCheck()}
+  else if(e.target.id==='chk-unit'){chk.unit=e.target.value}
+});
+$('check-card').addEventListener('input',e=>{if(e.target.id==='chk-val')chk.val=e.target.value});
+$('check-card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='chk-val'){e.preventDefault();$('chk-go').click()}});
+$('check-card').addEventListener('click',e=>{
+  const cur=chkCurrent();if(!cur)return;
+  const factor=(CHK_UNITS[cur.kind].find(u=>u[0]===chk.unit)||[0,1])[1];
+  const base=cur.kind==='A'?'A':'V';
+  if(e.target.id==='chk-show'){
+    chk.msg=`Simulator: ${cur.label} = ${fmt(cur.val,base)}`;chk.cls='info';chk.ref=cur.val;renderCheck();
+  }else if(e.target.id==='chk-go'){
+    const raw=String(chk.val).trim().replace(',','.');
+    if(!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(raw)){
+      chk.msg='Type a number, for example 4 or 0.5, and choose its unit in the box next to it.';chk.cls='bad';chk.ref=cur.val;renderCheck();return;
+    }
+    const mine=parseFloat(raw)*factor;
+    const a=cur.signed?mine:Math.abs(mine);
+    const tol=Math.max(0.01*Math.abs(cur.val),base==='A'?1e-9:1e-6);
+    if(Math.abs(a-cur.val)<=tol){chk.msg=`✔ Correct! ${cur.label} = ${fmt(cur.val,base)}`;chk.cls='ok'}
+    else{chk.msg=`✘ Not correct. You typed ${fmt(mine,base)}, your answer is too ${a>cur.val?'high':'low'}. Check your hand calculation and try again.`;chk.cls='bad'}
+    chk.ref=cur.val;renderCheck();
+  }
 });
 
 /* ---------- 4. Interaction & Events (Click + Drag-to-Dot Snap) ---------- */
@@ -1587,9 +1793,20 @@ $('svg').addEventListener('pointermove',e=>{
   }
 });
 
+let lastFlipAt=-1e9;
 function finishDrag(e){
   if(!drag)return;
   const wasMoved=drag.moved;
+  /* A plain press-and-release on a switch flips it (works with mouse and touch, also while running) */
+  if(!wasMoved&&drag.type==='comp'&&!drag.ep&&e&&e.type==='pointerup'){
+    const sw=comps.find(x=>x.id===drag.id);
+    if(sw&&sw.t==='S'&&!sw.meter){
+      pushUndo();
+      sw.closed=!sw.closed;
+      lastFlipAt=performance.now();
+      infoMsg=`${sw.id} flipped ${sw.closed?'CLOSED':'OPEN'}.`;
+    }
+  }
   if(wasMoved){
     undoStack.push(drag.snapBefore);
     if(undoStack.length>40)undoStack.shift();
@@ -1614,14 +1831,15 @@ $('svg').addEventListener('click',e=>{
     pushUndo();
     grounds.has(p)?grounds.delete(p):grounds.add(p);
     recompute();
-  }else if('VIRWS'.includes(tool)&&tool.length===1&&p){
+  }else if('VIRWSAM'.includes(tool)&&tool.length===1&&p){
     if(!pending){pending=p;draw()}
     else if(pending!==p){
       pushUndo();
       const n=nextId(tool);
       const defVal=tool==='V'?10:tool==='I'?0.01:tool==='R'?1000:0;
-      const item={id:n,t:tool,a:pending,b:p,v:defVal};
-      if(tool==='S')item.closed=true;
+      const item={id:n,t:tool==='A'?'S':tool,a:pending,b:p,v:defVal};
+      if(tool==='S')item.closed=($('sw-state').value!=='open');
+      if(tool==='A'){item.closed=true;item.meter='A'}   // ammeter = ideal wire that reads current
       if(tool==='R')item.sym=resStyle;
       comps.push(item);
       sel=null;pending=null;
@@ -1629,7 +1847,9 @@ $('svg').addEventListener('click',e=>{
     }else{pending=null;draw()}
   }else if(tool==='sel'&&id){
     const c=comps.find(x=>x.id===id);
-    if(c&&c.t==='S'){
+    if(c&&c.t==='S'&&c.meter){sel=id;draw();}else if(c&&c.t==='S'&&performance.now()-lastFlipAt<600){
+      sel=id;draw();   // already flipped on pointerup
+    }else if(c&&c.t==='S'){
       pushUndo();
       c.closed=!c.closed;
       sel=id;
@@ -1682,7 +1902,7 @@ $('res-style').onchange=e=>{
 
 function applyRotate(steps){
   const c=comps.find(x=>x.id===sel);
-  if(!c)return;
+  if(!c){rotateCircuit(1);return}   // nothing selected: turn the whole circuit
   pushUndo();
   if(rotateComp(c,steps))recompute();
   else{undoStack.pop();draw()}
@@ -1709,10 +1929,9 @@ $('props').addEventListener('click',e=>{
   if(e.target.id==='prop-rot')applyRotate(1);
   else if(e.target.id==='prop-rot-ccw')applyRotate(-1);
   else if(e.target.id==='prop-rot-180')applyRotate(2);
-  else if(e.target.id==='prop-tog'&&c.t==='S'){
-    pushUndo();
-    c.closed=!c.closed;
-    recompute();
+  else if(e.target.dataset&&e.target.dataset.sw&&c.t==='S'&&!c.meter){
+    const want=e.target.dataset.sw==='closed';
+    if(c.closed!==want){pushUndo();c.closed=want;infoMsg=`${c.id} set ${want?'CLOSED':'OPEN'}.`;recompute()}
   }
 });
 
@@ -1870,11 +2089,13 @@ document.addEventListener('keydown',e=>{
   else if(k==='4'){tool='W';pending=null;draw()}
   else if(k==='5'){tool='S';pending=null;draw()}
   else if(k==='6'){tool='G';pending=null;draw()}
+  else if(k==='8'){tool='A';pending=null;draw()}
+  else if(k==='9'){tool='M';pending=null;draw()}
   else if(k==='7'||e.key==='Delete'||e.key==='Backspace'){
     if(sel&&tool==='sel'){
       pushUndo();comps=comps.filter(c=>c.id!==sel);sel=null;recompute();
     }else{tool='del';pending=null;draw()}
-  }else if(k==='r'&&sel){applyRotate(e.shiftKey?-1:1)}
+  }else if(k==='r'){applyRotate(e.shiftKey?-1:1)}
 });
 
 
