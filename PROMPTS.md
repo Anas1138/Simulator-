@@ -348,9 +348,38 @@ Built by hand with the tools: 10 V, ammeter, R1 = 1k, R2 = 1k, voltmeter across 
 
 ---
 
-## Summary so far
+## Week-wise summary (matched to the instructor's feedback)
 
-| Week | Prompts | Worked |
-|------|---------|--------|
-| 1 | 1 | 1 |
-| 2 | 14 | 14 |
+### Week 1: Setup and first prompt
+
+| Prompt | What I asked | Worked |
+|--------|--------------|--------|
+| 1.1 | Build the first simulator (12 V, two resistors) | Yes |
+
+### Week 2: Solver
+
+| Prompt | What I asked | Worked |
+|--------|--------------|--------|
+| 2.1 | Nodal analysis, mixed circuits, clear errors | Yes |
+| 2.2 | Change any value | Yes |
+| 2.3 | Fix wire junctions | Yes |
+| 2.4 | New parts must connect to an existing circuit (logged twice above) | Yes |
+
+### Week 1 review: fixes
+
+| Prompt | What I asked | Worked |
+|--------|--------------|--------|
+| 2.5 | Show mW, not MW | Yes |
+| 2.6 | Click exactly on the end of a part | Yes |
+
+### Part 2 (by 28 Dec): Editor and animation
+
+| Prompt | Checklist item | Worked |
+|--------|----------------|--------|
+| 2.7 | Check all Part 2 items, fix switch flipping | Yes |
+| 2.8, 2.9 | Rotate the whole circuit | Yes |
+| 2.10 | Live V/I labels | Yes |
+| 2.11, 2.12, 2.13 | Switch: open 0 mA, closed 6 mA, flips while running | Yes |
+| 2.14 | Extra: ammeter and voltmeter | Yes |
+
+**Total:** 15 prompts (1 in Week 1, 14 numbered 2.1 to 2.14), all worked.
