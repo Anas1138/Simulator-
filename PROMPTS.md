@@ -142,7 +142,7 @@ circuit. Correct this.
 
 ---
 
-### Prompt 2.4: new parts do not connect to an existing circuit
+### Prompt 2.5: new parts do not connect to an existing circuit
 
 ```
 In the screenshots I shorted the source, but the rest of the circuit still
@@ -167,7 +167,7 @@ already built, the points do not connect. Fix this.
 
 ---
 
-### Prompt 2.5: power total shows MW instead of mW
+### Prompt 2.6: power total shows MW instead of mW
 
 ```
 [Screenshot of the Power Balance card] Why does it show the total power as
@@ -182,7 +182,7 @@ MW? It should show mW. Please help.
 
 ---
 
-### Prompt 2.6: instructor feedback, clicking exactly on the end of a part
+### Prompt 2.7: instructor feedback, clicking exactly on the end of a part
 
 ```
 My instructor's feedback says: "When I clicked exactly on the end of a part to
@@ -192,7 +192,7 @@ placing tool is chosen." Solve this problem and give me a new index.html with
 the same name.
 ```
 
-**What I got:** The fix from Prompt 2.4 was checked against the instructor's exact case. While a placing tool is active (Wire, Resistor, Switch, Ground, Source), the lines of existing wires and parts ignore clicks, and the grid points stay on top. A click on the exact end of a part now starts the new part there.
+**What I got:** The fix from Prompt 2.5 was checked against the instructor's exact case. While a placing tool is active (Wire, Resistor, Switch, Ground, Source), the lines of existing wires and parts ignore clicks, and the grid points stay on top. A click on the exact end of a part now starts the new part there.
 
 **Test:** A circuit with a source, wires, a resistor and a switch. For each of the 5 placing tools, I clicked or tapped the exact end of an existing part at 5 different points, with both mouse and touch (25 checks each).
 
@@ -203,7 +203,7 @@ the same name.
 
 ---
 
-### Prompt 2.7: Part 2 checklist (editor and animation) from the instructor
+### Prompt 2.8: Part 2 checklist (editor and animation) from the instructor
 
 ```
 My instructor's Part 2 checklist (editor and animation): rotate, delete and
@@ -228,7 +228,7 @@ simulator and fix what does not work.
 
 ---
 
-### Prompt 2.8: rotate the whole circuit
+### Prompt 2.9: rotate the whole circuit
 
 ```
 Give me the index.html in which I can rotate the circuit.
@@ -242,7 +242,7 @@ Give me the index.html in which I can rotate the circuit.
 
 ---
 
-### Prompt 2.9: Rotate 90 button should rotate the circuit
+### Prompt 2.10: Rotate 90 button should rotate the circuit
 
 ```
 Rotate 90°. (The Rotate 90° button was greyed out and did nothing until a part
@@ -257,7 +257,7 @@ was selected. I want it to rotate the circuit.)
 
 ---
 
-### Prompt 2.10: live V/I labels
+### Prompt 2.11: live V/I labels
 
 ```
 Live V/I labels
@@ -275,7 +275,7 @@ R2 changed to 2k: I = 12 / 3k = 4 mA, V(R1) = 4 V, V(R2) = 8 V. Simulator: "4 mA
 
 ---
 
-### Prompt 2.11: switch options Open or Closed
+### Prompt 2.12: switch options Open or Closed
 
 ```
 Make the options in the switch open or close.
@@ -293,7 +293,7 @@ Make the options in the switch open or close.
 
 ---
 
-### Prompt 2.12: ready example for "open 0 mA, closed 6 mA, flips while running"
+### Prompt 2.13: ready example for "open 0 mA, closed 6 mA, flips while running"
 
 ```
 [Screenshot of the instructor's Part 2 list] Look at the 2nd point: Switch:
@@ -308,7 +308,7 @@ open 0 mA, closed 6 mA, flips while running.
 
 ---
 
-### Prompt 2.13: flips while running did not work on my phone
+### Prompt 2.14: flips while running did not work on my phone
 
 ```
 Flips while running.
@@ -327,7 +327,7 @@ circuit was running.)
 
 ---
 
-### Prompt 2.14: add meters (point 4 of the instructor's list)
+### Prompt 2.15: add meters (point 4 of the instructor's list)
 
 ```
 Add the meters, ammeter and so on, that are mentioned in the 4th point.
@@ -348,7 +348,7 @@ Built by hand with the tools: 10 V, ammeter, R1 = 1k, R2 = 1k, voltmeter across 
 
 ---
 
-### Prompt 2.15: complete point 4 (the extra) with "check my answer"
+### Prompt 2.16: complete point 4 (the extra) with "check my answer"
 
 ```
 Please complete the 4th point as well.
@@ -465,5 +465,5 @@ To make this clear in the program, the Op-Amp Gain card now has a sentence about
 | Week | Prompts | Worked |
 |------|---------|--------|
 | 1 | 1 | 1 |
-| 2 | 15 | 15 |
+| 2 | 16 | 16 |
 | 3 | 3 | 3 |

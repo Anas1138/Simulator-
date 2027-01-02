@@ -26,6 +26,8 @@ Live link: [https://anas1138.github.io/Simulator-/](https://anas1138.github.io/S
 
 ## Self-Test (hand calculation vs simulator)
 
+The Self-Test button runs 23 circuits. Circuits 1 to 10 are below. Circuits 11 to 23 are the op-amp circuits in the next table.
+
 | # | Circuit | Hand calculation | Match |
 |---|---------|------------------|-------|
 | 1 | 12 V, 1k + 1k | I = 6 mA, V(R2) = 6 V | Yes |
