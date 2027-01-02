@@ -348,38 +348,122 @@ Built by hand with the tools: 10 V, ammeter, R1 = 1k, R2 = 1k, voltmeter across 
 
 ---
 
-## Week-wise summary (matched to the instructor's feedback)
+### Prompt 2.15: complete point 4 (the extra) with "check my answer"
 
-### Week 1: Setup and first prompt
+```
+Please complete the 4th point as well.
+```
 
-| Prompt | What I asked | Worked |
-|--------|--------------|--------|
-| 1.1 | Build the first simulator (12 V, two resistors) | Yes |
+**What I got:** The extra was already covered by the power table, image export, current source, example library and meters. To cover every item in the instructor's list, the AI added a "Check My Answer" card under the power table. I pick a quantity (for example "R1 current"), type my hand-calculated answer, choose the unit and tap Check. The simulator says "Correct" (within 1%) or "Not correct" and whether my answer is too high or too low. "Show simulator answer" reveals the value.
 
-### Week 2: Solver
+**Test:** 12 V, 1k + 1k. Hand calculation: I = 6 mA, N2 = 6 V. Typing 6 mA gives "Correct", 5 mA gives "Not correct, too low", 0.006 A gives "Correct", text like "abc" gives a message asking for a number, N2 = 6 V gives "Correct".
 
-| Prompt | What I asked | Worked |
-|--------|--------------|--------|
-| 2.1 | Nodal analysis, mixed circuits, clear errors | Yes |
-| 2.2 | Change any value | Yes |
-| 2.3 | Fix wire junctions | Yes |
-| 2.4 | New parts must connect to an existing circuit (logged twice above) | Yes |
+**Worked?** Yes. The Self-Test and the earlier tests still pass.
 
-### Week 1 review: fixes
+---
 
-| Prompt | What I asked | Worked |
-|--------|--------------|--------|
-| 2.5 | Show mW, not MW | Yes |
-| 2.6 | Click exactly on the end of a part | Yes |
+## Week 3 (by Mon 4 Jan): Op-amp
 
-### Part 2 (by 28 Dec): Editor and animation
+### Prompt 3.1: ideal op-amp and the lab manual circuits
 
-| Prompt | Checklist item | Worked |
-|--------|----------------|--------|
-| 2.7 | Check all Part 2 items, fix switch flipping | Yes |
-| 2.8, 2.9 | Rotate the whole circuit | Yes |
-| 2.10 | Live V/I labels | Yes |
-| 2.11, 2.12, 2.13 | Switch: open 0 mA, closed 6 mA, flips while running | Yes |
-| 2.14 | Extra: ammeter and voltmeter | Yes |
+```
+[Screenshot of the instructor's Part 3 list: op-amp (ideal, output limited to
+±12 V; lab manual circuits, DC inputs): follower on a 12 V divider (6k, 3k, 1k,
+1k, 1k): 6, 3, 2, 1 V; inverting, 1 V in, Rin 1 kΩ, Rf 1k/5k/10k: −1, −5,
+−10 V; non-inverting, 3 V in, 1 kΩ to ground, Rf 1k/2k/3k: 6, 9, 12 V; summing,
+9 V and 1 V through 1 kΩ each, Rf 1 kΩ: −10 V (with 4 V: stops at −12 V);
+difference, 9 V to + via 470/470 Ω, 3 V to − via 1 kΩ, Rf 1 kΩ: 6 V; tag v1.0
+and add a working GitHub Pages link to the README.]
+Please add the functions in the files and prompts according to this. The
+prompts should be with week 3.
+```
 
-**Total:** 15 prompts (1 in Week 1, 14 numbered 2.1 to 2.14), all worked.
+**What I got:**
+
+- **New part: Op-Amp** (toolbar button, key 7). Click the middle of the input side, then the output point (at least 3 squares away). The top pin is "−" (inverting) and the bottom pin is "+" when it points right. It can be rotated, moved, deleted, renamed, saved and loaded.
+- **Ideal model in the solver:** infinite gain, no input current, V(+) = V(−) while the output is inside its limit. The output limit is ±12 V and can be edited (Properties or the box under the board). When the result would go beyond the limit, the output is held at the limit, the triangle turns red and the label says "SATURATED". The solver checks the state again after each solve until it settles.
+- **Error messages:** an op-amp pin that is not wired gives "Op-amp U1: its non-inverting (+) input ... is not connected".
+- **Wire currents and the power table** include the op-amp output, so delivered power equals dissipated power (6 mW = 6 mW in the inverting example).
+- **Examples 7 to 14** (list "Part 3: Op-amp"): follower on the 12 V divider at taps 6, 3, 2 and 1 V; inverting; non-inverting; summing; difference. Each has a voltmeter M1 on the output. Changing Rf live (for example 1k, 5k, 10k) updates the output.
+- **Self-Test** now has 23 circuits (13 new op-amp circuits with hand calculations) and 7 error cases.
+
+**Test (hand calculation vs simulator, all match):**
+
+| # | Circuit | Hand calculation | Simulator |
+|---|---------|------------------|-----------|
+| 11 | Follower, tap after 6k | 12 − 6 = 6 V | 6 V |
+| 12 | Follower, tap after 6k + 3k | 12 − 9 = 3 V | 3 V |
+| 13 | Follower, tap after 6k + 3k + 1k | 12 − 10 = 2 V | 2 V |
+| 14 | Follower, tap after 6k + 3k + 1k + 1k | 12 − 11 = 1 V | 1 V |
+| 15 | Inverting, 1 V, Rin 1k, Rf 1k | −(1k/1k)·1 = −1 V | −1 V |
+| 16 | Inverting, Rf 5k | −5 V | −5 V |
+| 17 | Inverting, Rf 10k | −10 V | −10 V |
+| 18 | Non-inverting, 3 V, Rg 1k, Rf 1k | (1 + 1)·3 = 6 V | 6 V |
+| 19 | Non-inverting, Rf 2k | (1 + 2)·3 = 9 V | 9 V |
+| 20 | Non-inverting, Rf 3k | (1 + 3)·3 = 12 V (at the limit) | 12 V |
+| 21 | Summing, 9 V and 1 V, 1k each, Rf 1k | −1k·(9 mA + 1 mA) = −10 V | −10 V |
+| 22 | Summing, 9 V and 4 V | −13 V is beyond the limit, stops at −12 V | −12 V (saturated) |
+| 23 | Difference, 9 V (470/470) and 3 V (1k), Rf 1k | 4.5·2 − 3 = 6 V | 6 V |
+
+**Worked?** Yes, with mouse and touch. The Self-Test (23/23 circuits, 7/7 error cases) and the earlier tests still pass. One drawing problem was found and fixed during testing: the "−" sign on the inverting pin was hidden behind the feedback wire in the follower.
+
+**Tag and link:** the GitHub Pages link is in the README. The v1.0 tag is created on GitHub (Releases, Create a new release, tag v1.0).
+
+---
+
+### Prompt 3.2: show the gain of the inverting and non-inverting amplifiers
+
+```
+No, the one that also shows the gain of both the inverting and the
+non-inverting operational amplifiers.
+```
+
+**What I got:** The simulator now recognises the op-amp circuit by itself and shows its gain in three places:
+
+- **On the schematic,** under the op-amp, for example "Gain = −5".
+- **A new "Op-Amp Gain" card** with the type of amplifier, the ideal gain from the formula and the measured gain Vout / Vin. Follower: gain 1. Inverting: −Rf/Rin. Non-inverting: 1 + Rf/Rg. Summing: the gain of each input (−Rf/R1, −Rf/R2). When the output is saturated, the card says so and the measured gain is lower than the ideal one.
+- **Check My Answer** has a new choice "U1 gain (Vout / Vin)", so I can type my own calculated gain and check it.
+
+**Test (hand calculation vs simulator):**
+
+| Circuit | Ideal gain (formula) | Measured Vout / Vin |
+|---------|----------------------|---------------------|
+| Inverting, Rin 1k, Rf 1k | −1k/1k = −1 | −1 V / 1 V = −1 |
+| Inverting, Rf 5k | −5 | −5 V / 1 V = −5 |
+| Inverting, Rf 10k | −10 | −10 V / 1 V = −10 |
+| Inverting, Rf 13k (beyond the limit) | −13 | −12 V / 1 V = −12 (saturated) |
+| Non-inverting, Rg 1k, Rf 1k | 1 + 1 = 2 | 6 V / 3 V = 2 |
+| Non-inverting, Rf 2k | 1 + 2 = 3 | 9 V / 3 V = 3 |
+| Non-inverting, Rf 3k | 1 + 3 = 4 | 12 V / 3 V = 4 |
+| Follower on the 12 V divider | 1 | 6 V / 6 V = 1 |
+
+Check My Answer: typing −5 for the inverting example and 3 for the non-inverting example both give "Correct", and a wrong answer says "too high" or "too low".
+
+**Worked?** Yes. The Self-Test (23/23 circuits, 7/7 error cases) and the earlier tests still pass.
+
+---
+
+### Prompt 3.3: why is the inverting output negative?
+
+```
+Why is the voltage output negative in the inverting amplifier, when in the
+file it comes positive? Give me new files according to it.
+```
+
+**What I got:** An explanation first. The inverting amplifier flips the sign: the input goes through Rin to the inverting (−) pin with the + pin on ground, so Vout = −(Rf / Rin) × Vin. With Vin = +1 V and Rf = 5k the output is −5 V, and the simulator does show −5 V (voltmeter, node N3 and the "Vout" label). A positive output appears when the source is connected the wrong way round (Vin = −1 V) or when the input goes to the + pin, which makes a non-inverting amplifier. The labels on resistors only show the size of the current and voltage across them, with no sign.
+
+To make this clear in the program, the Op-Amp Gain card now has a sentence about the sign. Inverting: "the output has the opposite sign to the input. Vin = 1 V (positive) gives Vout = −5 V (negative)". If the source is reversed it says the input is negative, so the output is positive, and tells me to check the + end of the source. Non-inverting and follower: "the output has the same sign as the input".
+
+**Test:** Inverting example, Rin 1k, Rf 5k. Hand calculation: Vout = −(5k / 1k) × 1 V = −5 V. Simulator: −5 V and the card says positive input gives negative output. With the source reversed: Vin = −1 V, Vout = +5 V, and the card says the input is negative. Non-inverting, 3 V, Rf 2k: Vout = 9 V, same sign.
+
+**Worked?** Yes. The Self-Test (23/23 circuits, 7/7 error cases) still passes.
+
+---
+
+## Summary so far
+
+| Week | Prompts | Worked |
+|------|---------|--------|
+| 1 | 1 | 1 |
+| 2 | 15 | 15 |
+| 3 | 3 | 3 |
