@@ -579,8 +579,18 @@ svg.place .pth{pointer-events:all}
       <option value="super">4. Dual-Source Superposition</option>
       <option value="norton">5. Current Source &amp; Norton/Divider</option>
       <option value="battery">6. Real Battery (Internal Resistance)</option>
+      <optgroup label="Part 3: Op-amp (ideal, output limit ±12 V)">
+        <option value="opfollow6">7. Follower on 12 V divider, tap 6 V</option>
+        <option value="opfollow3">8. Follower on 12 V divider, tap 3 V</option>
+        <option value="opfollow2">9. Follower on 12 V divider, tap 2 V</option>
+        <option value="opfollow1">10. Follower on 12 V divider, tap 1 V</option>
+        <option value="opinv">11. Inverting amplifier (1 V, Rin 1k, Rf 5k: −5 V)</option>
+        <option value="opnoninv">12. Non-inverting amplifier (3 V, 1k, Rf 2k: 9 V)</option>
+        <option value="opsum">13. Summing amplifier (9 V and 1 V: −10 V)</option>
+        <option value="opdiff">14. Difference amplifier (9 V, 3 V: 6 V)</option>
+      </optgroup>
     </select>
-    <button id="selftest-btn" class="selftest-btn" type="button" title="Compare the solver with 10 hand-calculated circuits">✔ Self-Test</button>
+    <button id="selftest-btn" class="selftest-btn" type="button" title="Compare the solver with 23 hand-calculated circuits">✔ Self-Test</button>
   </div>
 </div>
 <div class="status-bar">
@@ -661,6 +671,7 @@ svg.place .pth{pointer-events:all}
  </span>
  <button data-tool="A" title="Place Ammeter: connect it in series, it reads the current (8)">Ammeter</button>
  <button data-tool="M" title="Place Voltmeter: connect it across a part, it reads the voltage (9)">Voltmeter</button>
+ <button data-tool="O" title="Place ideal Op-Amp: click the middle of the input side, then the output (7)">Op-Amp</button>
  <button data-tool="G" title="Toggle Ground Reference (6)">Ground</button>
  <span class="sep"></span>
  <button id="rot" title="Rotate the selected part 90° clockwise. With nothing selected, rotates the whole circuit (R)">Rotate 90° ↻</button>
@@ -685,6 +696,7 @@ svg.place .pth{pointer-events:all}
 <div class="info">
  <div class="card" id="props"></div>
  <div class="card" id="out"><h2>Node Voltages &amp; Currents</h2><p class="mut">Press <strong>Run</strong> to solve. Click any switch while running to flip it live.</p></div>
+ <div class="card" id="gain-card" style="display:none"></div>
  <div class="card" id="pwr-card"><h2>Power Balance Table</h2><p class="mut">Run the simulation to inspect power delivered vs. dissipated (P = V·I).</p></div>
  <div class="card" id="check-card"></div>
 </div>
@@ -703,7 +715,7 @@ let comps=[
   {id:'W1',t:'W',a:'9,5',b:'2,5',v:0}
 ];
 let grounds=new Set(['2,5']);
-const count={V:2,I:1,R:3,W:2,S:2,A:1,M:1};
+const count={V:2,I:1,R:3,W:2,S:2,A:1,M:1,O:1};
 const undoStack=[];
 
 const px=k=>{const [x,y]=k.split(',').map(Number);return [M+x*S,M+y*S]};
@@ -856,7 +868,7 @@ function fmt(x,u){
   return x.toExponential(2)+' '+u;
 }
 function nextId(t){
-  const prefix=t==='S'?'SW':t;
+  const prefix=t==='S'?'SW':t==='O'?'U':t;
   while(comps.some(c=>c.id===prefix+count[t]))count[t]++;
   return prefix+count[t]++;
 }
@@ -900,13 +912,20 @@ function rotateComp(c,steps=1){
     return false;
   }
 
+  const oldA=c.a,oldB=c.b;
   c.a=ptKey(x1,y1);
   c.b=ptKey(x2,y2);
+  if(c.t==='O'){
+    const P=opPins(c);
+    const okp=[P.inv,P.non].every(k=>{const [x,y]=k.split(',').map(Number);return x>=0&&x<COLS&&y>=0&&y<ROWS});
+    if(!okp){c.a=oldA;c.b=oldB;infoMsg=`Cannot rotate ${c.id}: its input pins would leave the grid.`;return false}
+  }
   infoMsg=`Rotated ${c.id} in place to ${dirName(getAngleDeg(c))}.`;
   return true;
 }
 
 /* ---------- 2. Rendering ---------- */
+function gfmt(v){return (+(+v).toPrecision(5)).toString().replace('-','−')}
 /* Live label text for a part: current and voltage across it (e.g. "6 mA · 6 V") */
 function liveText(c,br){
   if(c.t==='M')return isFinite(br.dv)?fmt(br.dv,'V'):'not connected';
@@ -935,6 +954,44 @@ function compSVG(c){
     }else{
       s+=`<g transform="translate(${mx} ${my}) rotate(${ang})"><line x1="${-L/2}" x2="${L/2}"/><rect class="r" x="-22" y="-8" width="44" height="16" rx="2"/></g>`;
     }
+  }else if(c.t==='O'){
+    const P=opPins(c);
+    const [ix_,iy_]=px(P.inv),[nx_,ny_]=px(P.non);
+    const G=Math.hypot(ix_-x1,iy_-y1)||50;
+    let vx=0,vy=0;
+    if(Math.abs(x2-x1)>=Math.abs(y2-y1))vx=Math.sign(x2-x1)||1;else vy=Math.sign(y2-y1);
+    const wx=-vy,wy=vx;
+    const at=(t,u)=>[x1+vx*t+wx*u,y1+vy*t+wy*u];
+    const f=q=>q.map(v=>v.toFixed(1)).join(',');
+    const baseT=0.5*G,apexT=L-0.4*G,half=1.2*G;
+    const stroke=isSel?'#7dd3fc':'#cbd5e1';
+    const sat=running&&result&&result.branches.find(b=>b.id===c.id);
+    const fill=sat&&sat.state?'rgba(251,113,133,0.16)':'rgba(56,189,248,0.07)';
+    s+=`<polygon points="${f(at(baseT,-half))} ${f(at(baseT,half))} ${f(at(apexT,0))}" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    [[-G,'−'],[G,'+']].forEach(([u,ch])=>{
+      const [sx_,sy_]=at(0,u),[ex_,ey_]=at(baseT,u);
+      s+=`<line x1="${sx_}" y1="${sy_}" x2="${ex_}" y2="${ey_}"/>`;
+      const [tx_,ty_]=at(baseT+0.32*G,u*0.72);
+      s+=`<text class="pol" x="${tx_.toFixed(1)}" y="${(ty_+4.5).toFixed(1)}" style="text-anchor:middle;font-size:15px">${ch}</text>`;
+    });
+    const [lx0,ly0]=at(apexT,0);
+    s+=`<line x1="${lx0}" y1="${ly0}" x2="${x2}" y2="${y2}"/>`;
+    [P.inv,P.non,P.out].forEach(k=>{const [dx_,dy_]=px(k);s+=`<circle cx="${dx_}" cy="${dy_}" r="3.4" style="fill:#e2e8f0;stroke:none"/>`});
+    const [cx_,cy_]=at(L*0.52,0);
+    const horiz=vy===0;
+    const lblX=horiz?cx_:cx_+half+8,lblY=horiz?cy_-half-7:cy_-4;
+    const anc=horiz?'middle':'start';
+    s+=`<text class="lbl" x="${lblX.toFixed(1)}" y="${lblY.toFixed(1)}" style="text-anchor:${anc}">${esc(c.id)} · OP-AMP ±${fmt(c.v>0?c.v:12,'V')}</text>`;
+    if(sat&&sat.gain){
+      const g=sat.gain,val=g.measured!==null&&g.measured!==undefined?g.measured:g.ideal;
+      if(val!==null&&val!==undefined){
+        s+=`<text class="live-i" x="${lblX.toFixed(1)}" y="${(lblY+(horiz?half*2+46:34)).toFixed(1)}" style="text-anchor:${anc}">Gain = ${gfmt(val)}</text>`;
+      }
+    }
+    if(sat){
+      const stTxt=sat.state?`SATURATED at ${sat.state>0?'+':'−'}${fmt(sat.lim,'V')}`:'';
+      s+=`<text class="live-i" x="${lblX.toFixed(1)}" y="${(lblY+(horiz?half*2+30:18)).toFixed(1)}" style="text-anchor:${anc}">Vout = ${fmt(sat.dv,'V')}${stTxt?' · '+stTxt:''}</text>`;
+    }
   }else if(c.meter||c.t==='M'){
     const letter=c.t==='M'?'V':'A',col=c.t==='M'?'#38bdf8':'#fbbf24';
     s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`+
@@ -961,7 +1018,7 @@ function compSVG(c){
   }
 
   // Labels (keep upright regardless of 0/90/180/270 orientation)
-  if(c.t!=='W'){
+  if(c.t!=='W'&&c.t!=='O'){
     const isVert=Math.abs(uy)>Math.abs(ux);
     const nx=isVert?1:0,ny=isVert?0:-1;
     const isCircle=c.t==='V'||c.t==='I'||c.t==='M'||!!c.meter;
@@ -976,7 +1033,7 @@ function compSVG(c){
 
   // Live branch current & animated dots + directional chevrons (Conventional Current: + to −)
   const br=running&&result&&result.branches.find(b=>b.id===c.id);
-  if(br&&Math.abs(br.i)>1e-12){
+  if(br&&Math.abs(br.i)>1e-12&&c.t!=='O'){
     // Conventional current direction from branch solver (dirAtoB: +1 = a -> b, -1 = b -> a)
     const fwd=(typeof br.dirAtoB==='number')?br.dirAtoB>0:((c.t==='V'?-br.i:br.i)>0);
     const [sx,sy,ex,ey]=fwd?[x1,y1,x2,y2]:[x2,y2,x1,y1];
@@ -1004,7 +1061,7 @@ function compSVG(c){
       const anchor=isVert?'end':'middle';
       s+=`<text class="live-i" x="${mx+nx*pad}" y="${my+ny*pad}" style="text-anchor:${anchor}">${liveText(c,br)}</text>`;
     }
-  }else if(br&&c.t!=='W'){
+  }else if(br&&c.t!=='W'&&c.t!=='O'){
     // zero current (for example an open switch): still show the live values
     const isVert=Math.abs(uy)>Math.abs(ux);
     const nx=isVert?-1:0,ny=isVert?0:1;
@@ -1056,7 +1113,7 @@ function draw(){
 
   const svg=$('svg');
   svg.innerHTML=s;
-  const modeCls=['V','I','R','W','S','A','M','G'].includes(tool)?'place':'edit';
+  const modeCls=['V','I','R','W','S','A','M','O','G'].includes(tool)?'place':'edit';
   svg.setAttribute('class',modeCls+(drag?' dragging':''));
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
   const isSrcActive=tool==='V'||tool==='I';
@@ -1086,6 +1143,9 @@ function draw(){
     R:`Click two grid points to place a ${resStyle==='zigzag'?'Zigzag (IEEE)':'Box (IEC)'} resistor.`,
     W:'Click two grid points to place an ideal wire.',
     S:'Click two grid points to place an SPST switch.',
+    A:'Click two grid points to place an ammeter (connect it in series).',
+    M:'Click two grid points to place a voltmeter (connect it across a part).',
+    O:'Op-amp: click the middle of the input side, then the output point (3 or more squares to the right, left, up or down).',
     G:'Click any grid point to toggle a ground node.',
     del:'Click a component or ground symbol to delete it.'
   }[tool];
@@ -1106,6 +1166,11 @@ function draw(){
     if(selObj.t==='W'){
       pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(Ideal Wire)</span></h2>`+
         `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label></div>`+rotControls;
+    }else if(selObj.t==='O'){
+      pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(Ideal Op-Amp)</span></h2>`+
+        `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label>`+
+        `<label>Output limit ± (V)<br><input id="val" value="${shortVal(selObj.v)}" inputmode="decimal"></label></div>`+
+        `<p class="mut" style="font-size:12px;margin-top:8px">Ideal: infinite gain, no input current, V(+) = V(−) while the output is inside its limit. The top pin is − (inverting) and the bottom pin is + when it points right.</p>`+rotControls;
     }else if(selObj.t==='M'||selObj.meter){
       pEl.innerHTML=`<h2 class="part-title">${esc(selObj.id)} <span style="font-size:12px;color:var(--mut);font-weight:400">(${selObj.t==='M'?'Voltmeter':'Ammeter'})</span></h2>`+
         `<div class="prop-grid"><label>Name<br><input id="cname" maxlength="12" value="${esc(selObj.id)}"></label></div>`+rotControls;
@@ -1140,6 +1205,7 @@ function draw(){
   renderQuick();
   renderSwitchPanel();
   renderCheck();
+  renderGain();
   renderResults();
 }
 
@@ -1159,12 +1225,12 @@ function renderResults(){
     '<table><tr><th>Node</th><th>Voltage</th></tr>'+
     result.nodes.map(n=>`<tr><td>${n.name}</td><td class="num">${fmt(n.v,'V')}</td></tr>`).join('')+
     '</table><table style="margin-top:12px"><tr><th>Part</th><th>Flow</th><th>Current</th></tr>'+
-    result.branches.filter(b=>b.t!=='W').map(b=>b.t==='M'?`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${isFinite(b.dv)?fmt(b.dv,'V'):'not connected'} (voltmeter)</td></tr>`:`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
+    result.branches.filter(b=>b.t!=='W').map(b=>b.t==='O'?`<tr><td>${esc(b.id)}</td><td>GND → ${b.to}</td><td class="num">Vout = ${fmt(b.dv,'V')}${b.state?' (saturated)':''}, ${fmt(Math.abs(b.i),'A')} out</td></tr>`:b.t==='M'?`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${isFinite(b.dv)?fmt(b.dv,'V'):'not connected'} (voltmeter)</td></tr>`:`<tr><td>${esc(b.id)}</td><td>${b.from} → ${b.to}</td><td class="num">${fmt(Math.abs(b.i),'A')}</td></tr>`).join('')+
     '</table>'+(result.notes&&result.notes.length?'<p class="mut" style="margin-top:8px;font-size:12px">ℹ '+result.notes.map(esc).join('<br>ℹ ')+'</p>':'');
 
   let pSup=0,pAbs=0;
-  const rows=result.branches.filter(b=>b.t==='V'||b.t==='I'||b.t==='R').map(b=>{
-    const p=b.dv*b.i;
+  const rows=result.branches.filter(b=>b.t==='V'||b.t==='I'||b.t==='R'||b.t==='O').map(b=>{
+    const p=b.t==='O'?-b.dv*b.i:b.dv*b.i;   // op-amp: output voltage times the current it pushes out
     if(p>=0)pAbs+=p;else pSup+=-p;
     const role=p<-1e-12?'Delivered':(p>1e-12?'Dissipated':'Idle');
     return `<tr><td>${esc(b.id)}</td><td>${role}</td><td class="${p<0?'neg':'pwr'}">${fmt(Math.abs(p),'W')}</td></tr>`;
@@ -1176,10 +1242,23 @@ function renderResults(){
 }
 
 /* ---------- 3. Solver (Modified Nodal Analysis: G·V = I) ---------- */
+/* Ideal op-amp: c.a = middle of the input side, c.b = output pin. The two input pins sit one square
+   to each side of c.a (inverting on the "top" when the amplifier points right, non-inverting below). */
+function opPins(c){
+  const [ax,ay]=c.a.split(',').map(Number),[bx,by]=c.b.split(',').map(Number);
+  const dx=bx-ax,dy=by-ay;
+  let ux=0,uy=0;
+  if(Math.abs(dx)>=Math.abs(dy))ux=Math.sign(dx)||1;else uy=Math.sign(dy);
+  const nx=-uy,ny=ux;
+  return {inv:`${ax-nx},${ay-ny}`,non:`${ax+nx},${ay+ny}`,out:c.b};
+}
 /* A wire also connects to any part end / ground that sits on a grid point along its length (T-junction) */
 function junctionLinks(){
   const pts=new Set();
-  comps.forEach(c=>{pts.add(c.a);pts.add(c.b)});
+  comps.forEach(c=>{
+    if(c.t==='O'){const P=opPins(c);pts.add(P.inv);pts.add(P.non);pts.add(P.out)}
+    else{pts.add(c.a);pts.add(c.b)}
+  });
   grounds.forEach(g=>pts.add(g));
   const out=[];
   comps.filter(c=>c.t==='W').forEach(w=>{
@@ -1189,7 +1268,7 @@ function junctionLinks(){
       const [x,y]=k.split(',').map(Number);
       const on=(x1===x2&&x===x1&&y>Math.min(y1,y2)&&y<Math.max(y1,y2))||
                (y1===y2&&y===y1&&x>Math.min(x1,x2)&&x<Math.max(x1,x2));
-      if(on)out.push([k,w.a]);
+      if(on)out.push([k,w.a,w]);
     });
   });
   return out;
@@ -1202,6 +1281,7 @@ function solve(){
   comps.forEach(c=>{
     find(c.a);find(c.b);
     if(c.t==='W'||(c.t==='S'&&c.closed))uni(c.a,c.b);
+    if(c.t==='O'){const P=opPins(c);find(P.inv);find(P.non);find(P.out)}
   });
   junctionLinks().forEach(([k,a])=>{find(k);uni(k,a)});
 
@@ -1216,8 +1296,14 @@ function solve(){
     throw 'Missing ground connection: none of your sources or resistors connect to Ground.';
   }
 
+  const ops=comps.filter(c=>c.t==='O');
+  const opP=ops.map(c=>opPins(c));
   const idx=new Map(),reps=[];
   activeParts.forEach(c=>[c.a,c.b].forEach(k=>{
+    const r=find(k);
+    if(r!==gr&&!idx.has(r)){idx.set(r,idx.size);reps.push(k)}
+  }));
+  opP.forEach(P=>[P.inv,P.non,P.out].forEach(k=>{
     const r=find(k);
     if(r!==gr&&!idx.has(r)){idx.set(r,idx.size);reps.push(k)}
   }));
@@ -1232,6 +1318,21 @@ function solve(){
       deg.set(r,(deg.get(r)||0)+1);
       if(!touch.has(r))touch.set(r,[]);
       touch.get(r).push(c);
+    });
+  });
+  ops.forEach((c,k)=>{
+    const P=opP[k];
+    [P.inv,P.non,P.out].forEach(pt=>{
+      const r=find(pt);
+      deg.set(r,(deg.get(r)||0)+1);
+      if(!touch.has(r))touch.set(r,[]);
+      touch.get(r).push(c);
+    });
+  });
+  ops.forEach((c,k)=>{
+    const P=opP[k];
+    [['inverting (−) input',P.inv],['non-inverting (+) input',P.non],['output',P.out]].forEach(([lab,pt])=>{
+      if((deg.get(find(pt))||0)<2)throw `Op-amp ${c.id}: its ${lab} at (${pt}) is not connected to anything. Wire every pin of the op-amp.`;
     });
   });
   const vList=activeParts.filter(c=>c.t==='V');
@@ -1259,10 +1360,12 @@ function solve(){
   }
   // Floating sub-circuit: any group of parts with no path to Ground
   const seen=new Set([gr]),queue=[gr];
+  opP.forEach(P=>{const r=find(P.out);if(!seen.has(r)){seen.add(r);queue.push(r)}});
   while(queue.length){
     const r=queue.shift();
     (touch.get(r)||[]).forEach(c=>{
-      [find(c.a),find(c.b)].forEach(q=>{if(!seen.has(q)){seen.add(q);queue.push(q)}});
+      const ends=c.t==='O'?(()=>{const P=opPins(c);return [find(P.inv),find(P.non),find(P.out)]})():[find(c.a),find(c.b)];
+      ends.forEach(q=>{if(!seen.has(q)){seen.add(q);queue.push(q)}});
     });
   }
   const lost=[...deg.keys()].filter(r=>!seen.has(r));
@@ -1281,54 +1384,122 @@ function solve(){
   activeParts.filter(c=>c.t==='R'&&find(c.a)===find(c.b)).forEach(c=>
     notes.push(`${c.id} is bypassed: a wire touches both of its ends, so no current flows through it.`));
   const vs=activeParts.filter(c=>c.t==='V');
-  const n=idx.size,N=n+vs.length;
-  const A=Array.from({length:N},()=>new Array(N).fill(0));
-  const z=new Array(N).fill(0);
+  const n=idx.size,N=n+vs.length+ops.length;
   const ix=k=>{const r=find(k);return r===gr?-1:idx.get(r)};
+  const opState=ops.map(()=>0);   // 0 = linear, +1 = stuck at +limit, -1 = stuck at -limit
 
-  activeParts.forEach(c=>{
-    const i=ix(c.a),j=ix(c.b);
-    if(c.t==='R'){
-      const g=1/c.v;
-      if(i>=0)A[i][i]+=g;
-      if(j>=0)A[j][j]+=g;
-      if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g}
-    }else if(c.t==='I'){
-      if(i>=0)z[i]-=c.v;
-      if(j>=0)z[j]+=c.v;
-    }else{
-      const k=n+vs.indexOf(c);
-      if(i>=0){A[i][k]+=1;A[k][i]+=1}
-      if(j>=0){A[j][k]-=1;A[k][j]-=1}
-      z[k]=c.v;
-      A[k][k]-=(c.rs||0); // Series internal resistance of a practical voltage source
+  /* One MNA solve for the current op-amp states.
+     Linear op-amp: V(+) - V(-) = 0, unknown output current.  Saturated: V(out) = +/- limit. */
+  const mna=()=>{
+    const A=Array.from({length:N},()=>new Array(N).fill(0));
+    const z=new Array(N).fill(0);
+    activeParts.forEach(c=>{
+      const i=ix(c.a),j=ix(c.b);
+      if(c.t==='R'){
+        const g=1/c.v;
+        if(i>=0)A[i][i]+=g;
+        if(j>=0)A[j][j]+=g;
+        if(i>=0&&j>=0){A[i][j]-=g;A[j][i]-=g}
+      }else if(c.t==='I'){
+        if(i>=0)z[i]-=c.v;
+        if(j>=0)z[j]+=c.v;
+      }else{
+        const k=n+vs.indexOf(c);
+        if(i>=0){A[i][k]+=1;A[k][i]+=1}
+        if(j>=0){A[j][k]-=1;A[k][j]-=1}
+        z[k]=c.v;
+        A[k][k]-=(c.rs||0); // Series internal resistance of a practical voltage source
+      }
+    });
+    ops.forEach((c,k)=>{
+      const P=opP[k],m=n+vs.length+k;
+      const io=ix(P.out),ip=ix(P.non),im=ix(P.inv);
+      if(io>=0)A[io][m]-=1;                 // the op-amp pushes current into its output node
+      if(opState[k]===0){
+        if(ip>=0)A[m][ip]+=1;
+        if(im>=0)A[m][im]-=1;
+      }else{
+        if(io>=0)A[m][io]=1;
+        z[m]=opState[k]*(c.v>0?c.v:12);
+      }
+    });
+    for(let c=0;c<N;c++){
+      let p=c;
+      for(let r=c+1;r<N;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+      if(Math.abs(A[p][c])<1e-12){
+        throw 'Singular matrix: check for open-circuited current sources, parallel voltage sources in a shorted loop, an op-amp output tied to ground, or an isolated floating sub-circuit.';
+      }
+      [A[c],A[p]]=[A[p],A[c]];
+      [z[c],z[p]]=[z[p],z[c]];
+      for(let r=c+1;r<N;r++){
+        const f=A[r][c]/A[c][c];
+        if(f){for(let k=c;k<N;k++)A[r][k]-=f*A[c][k];z[r]-=f*z[c]}
+      }
     }
+    const xs=new Array(N);
+    for(let r=N-1;r>=0;r--){
+      let sum=z[r];
+      for(let k=r+1;k<N;k++)sum-=A[r][k]*xs[k];
+      xs[r]=sum/A[r][r];
+    }
+    return xs;
+  };
+
+  let x,settled=true;
+  for(let it=0;it<24;it++){
+    x=mna();
+    let changed=false;
+    ops.forEach((c,k)=>{
+      const P=opP[k],lim=c.v>0?c.v:12;
+      const vout=ix(P.out)<0?0:x[ix(P.out)];
+      const vd=(ix(P.non)<0?0:x[ix(P.non)])-(ix(P.inv)<0?0:x[ix(P.inv)]);
+      const st=opState[k];
+      let ns=st;
+      if(st===0){if(vout>lim+1e-9)ns=1;else if(vout<-lim-1e-9)ns=-1}
+      else if(st===1){if(vd<-1e-9)ns=0}
+      else{if(vd>1e-9)ns=0}
+      if(ns!==st){opState[k]=ns;changed=true}
+    });
+    if(!changed)break;
+    if(it===23)settled=false;
+  }
+  if(!settled)notes.push('The op-amp state did not settle (positive feedback can latch either way); showing the last solution.');
+  ops.forEach((c,k)=>{
+    if(opState[k]!==0)notes.push(`${c.id} is saturated: its output is limited to ${opState[k]>0?'+':'−'}${fmt(c.v>0?c.v:12,'V')}, so the two inputs are no longer equal.`);
   });
-
-  for(let c=0;c<N;c++){
-    let p=c;
-    for(let r=c+1;r<N;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
-    if(Math.abs(A[p][c])<1e-12){
-      throw 'Singular matrix: check for open-circuited current sources, parallel voltage sources in a shorted loop, or an isolated floating sub-circuit.';
-    }
-    [A[c],A[p]]=[A[p],A[c]];
-    [z[c],z[p]]=[z[p],z[c]];
-    for(let r=c+1;r<N;r++){
-      const f=A[r][c]/A[c][c];
-      if(f){for(let k=c;k<N;k++)A[r][k]-=f*A[c][k];z[r]-=f*z[c]}
-    }
-  }
-
-  const x=new Array(N);
-  for(let r=N-1;r>=0;r--){
-    let s=z[r];
-    for(let k=r+1;k<N;k++)s-=A[r][k]*x[k];
-    x[r]=s/A[r][r];
-  }
 
   const volt=k=>{const i=ix(k);return i<0?0:x[i]};
   const nodes=[{name:'GND',v:0,pt:gs[0]},...reps.map((k,i)=>({name:'N'+(i+1),v:x[i],pt:k}))];
   const nName=k=>{const i=ix(k);return i<0?'GND':'N'+(i+1)};
+
+  /* Gain of an op-amp stage: follower, inverting / summing (non-inverting input on Ground),
+     or non-inverting (feedback Rf to the inverting input, Rg from there to Ground). */
+  const gainInfo=(c,k)=>{
+    const P=opP[k],rOut=find(P.out),rInv=find(P.inv),rNon=find(P.non);
+    const vout=volt(P.out),vp=volt(P.non);
+    const res=activeParts.filter(q=>q.t==='R');
+    const other=(q,root)=>find(q.a)===root?q.b:q.a;
+    const at=root=>res.filter(q=>find(q.a)===root||find(q.b)===root);
+    if(rInv===rOut)return {kind:'Voltage follower',formula:'1 (output joined to the − input)',ideal:1,vin:vp,measured:Math.abs(vp)>1e-12?vout/vp:null,vout};
+    const rf=res.filter(q=>{const ra=find(q.a),rb=find(q.b);return (ra===rInv&&rb===rOut)||(ra===rOut&&rb===rInv)});
+    if(rf.length!==1)return null;
+    const Rf=rf[0].v,others=at(rInv).filter(q=>q!==rf[0]);
+    if(rNon===gr){
+      if(!others.length)return null;
+      const inputs=others.map(q=>({id:q.id,R:q.v,vin:volt(other(q,rInv)),gain:-Rf/q.v}));
+      if(inputs.length===1){
+        const g=inputs[0];
+        return {kind:'Inverting amplifier',formula:`−Rf/Rin = −${fmt(Rf,'Ω')} / ${fmt(g.R,'Ω')}`,ideal:g.gain,vin:g.vin,measured:Math.abs(g.vin)>1e-12?vout/g.vin:null,vout,Rf,Rin:g.R};
+      }
+      return {kind:'Summing amplifier (inverting)',formula:'Vout = −Rf·(V1/R1 + V2/R2 + …)',ideal:null,inputs,vout,Rf,measured:null};
+    }
+    const toGnd=others.filter(q=>find(other(q,rInv))===gr);
+    if(others.length===1&&toGnd.length===1){
+      const Rg=toGnd[0].v;
+      return {kind:'Non-inverting amplifier',formula:`1 + Rf/Rg = 1 + ${fmt(Rf,'Ω')} / ${fmt(Rg,'Ω')}`,ideal:1+Rf/Rg,vin:vp,measured:Math.abs(vp)>1e-12?vout/vp:null,vout,Rf,Rg};
+    }
+    return {kind:'Difference / other amplifier',formula:'no single gain: Vout = A·V(+) − B·V(−)',ideal:null,measured:null,vout};
+  };
 
   const branches=comps.map(c=>{
     if(c.t==='R'){
@@ -1350,6 +1521,11 @@ function solve(){
       const dirAtoB=outI>=0?-1:1;
       return {id:c.id,t:'V',from:outI>=0?nName(c.b):nName(c.a),to:outI>=0?nName(c.a):nName(c.b),i:iSrc,dirAtoB,dv:c.v+(c.rs||0)*iSrc};
     }
+    if(c.t==='O'){
+      const k=ops.indexOf(c),P=opP[k];
+      const vout=volt(P.out),vd=volt(P.non)-volt(P.inv);
+      return {id:c.id,t:'O',from:'GND',to:nName(P.out),i:x[n+vs.length+k],dirAtoB:0,dv:vout,vd,state:opState[k],lim:(c.v>0?c.v:12),gain:gainInfo(c,k)};
+    }
     if(c.t==='M'){
       const known=k=>{const r=find(k);return r===gr||idx.has(r)};
       const ok=known(c.a)&&known(c.b);
@@ -1359,7 +1535,7 @@ function solve(){
       return {id:c.id,t:'S',from:nName(c.a),to:nName(c.b),i:0,dirAtoB:0,dv:volt(c.a)-volt(c.b)};
     }
     // Ideal Wire (W) or Closed Switch (S): infer exact conventional current from a -> b via KCL cut-set
-    const iLink=inferIdealBranchCurrent(c,comps,volt,x,n,vs,find);
+    const iLink=inferIdealBranchCurrent(c,comps,volt,x,n,vs,find,ops.map((o,k)=>({out:opP[k].out,i:x[n+vs.length+k]})));
     const dirAtoB=iLink>=0?1:-1;
     return {id:c.id,t:c.t,from:iLink>=0?nName(c.a):nName(c.b),to:iLink>=0?nName(c.b):nName(c.a),i:iLink,dirAtoB,dv:0};
   });
@@ -1367,7 +1543,7 @@ function solve(){
   return {nodes,branches,notes};
 }
 
-function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find){
+function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find,opLinks){
   const subPar=new Map();
   const sFind=k=>{if(!subPar.has(k))subPar.set(k,k);let r=k;while(subPar.get(r)!==r)r=subPar.get(r);subPar.set(k,r);return r};
   const sUni=(a,b)=>subPar.set(sFind(a),sFind(b));
@@ -1375,6 +1551,9 @@ function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find){
     sFind(c.a);sFind(c.b);
     if(c!==target&&(c.t==='W'||(c.t==='S'&&c.closed)))sUni(c.a,c.b);
   });
+  junctionLinks().forEach(([k,a,w])=>{if(w!==target){sFind(k);sFind(a);sUni(k,a)}});
+  const gl=[...grounds];
+  gl.forEach(g=>{sFind(g);sUni(g,gl[0])});
   const sideA=sFind(target.a),sideB=sFind(target.b);
   if(sideA===sideB)return 0;
   let iLeavingSideA=0;
@@ -1384,6 +1563,13 @@ function inferIdealBranchCurrent(target,allComps,volt,x,n,vs,find){
     if((ra===sideA)===(rb===sideA))return;
     const iFromAtoB=c.t==='R'?(volt(c.a)-volt(c.b))/c.v:c.t==='I'?c.v:x[n+vs.indexOf(c)];
     iLeavingSideA+=(ra===sideA)?iFromAtoB:-iFromAtoB;
+  });
+  // an op-amp output behaves like a source between Ground and its output pin
+  (opLinks||[]).forEach(o=>{
+    if(!gl.length)return;
+    const ra=sFind(gl[0]),rb=sFind(o.out);
+    if((ra===sideA)===(rb===sideA))return;
+    iLeavingSideA+=(ra===sideA)?o.i:-o.i;
   });
   return -iLeavingSideA;
 }
@@ -1458,19 +1644,19 @@ function runSelfTests(){
   const rows=[],errRows=[];
   try{
     SELFTESTS.forEach(t=>{
-      const {cs,gs}=buildTestCircuit(t);
+      const {cs,gs}=t.build?t.build():buildTestCircuit(t);
       comps=cs;grounds=new Set(gs);
       let res=null,err='';
       try{res=solve()}catch(e){err=String(e)}
       t.chk.forEach(([id,what,exp])=>{
         let got=NaN;
-        if(res){const b=res.branches.find(x=>x.id===id);if(b)got=Math.abs(what==='i'?b.i:b.dv)}
+        if(res){const b=res.branches.find(x=>x.id===id);if(b)got=what==='vs'?b.dv:Math.abs(what==='i'?b.i:b.dv)}
         const tol=Math.max(1e-9,Math.abs(exp)*1e-6);
-        rows.push({n:t.n,hc:t.hc,q:id+(what==='i'?' current':' voltage'),unit:what==='i'?'A':'V',exp,got,ok:Math.abs(got-exp)<=tol,err});
+        rows.push({n:t.n,hc:t.hc,q:id+(what==='i'?' current':what==='vs'?' output voltage':' voltage'),unit:what==='i'?'A':'V',exp,got,ok:Math.abs(got-exp)<=tol,err});
       });
     });
     ERRTESTS.forEach(t=>{
-      const {cs,gs}=buildTestCircuit(t);
+      const {cs,gs}=t.build?t.build():buildTestCircuit(t);
       comps=cs;grounds=new Set(gs);
       let res=null,err='';
       try{res=solve()}catch(e){err=String(e)}
@@ -1506,8 +1692,8 @@ $('selftest-btn').onclick=renderSelfTests;
 
 /* ---------- Quick value editor (sits right under the board) ---------- */
 let qeKey='',qeUndo=false;
-const QCHIPS={R:['100','220','470','1k','2.2k','4.7k','10k'],V:['1.5','3','5','9','12','24'],I:['1m','5m','10m','20m','100m']};
-const QINFO={R:['Resistance','Ω'],V:['Voltage','V'],I:['Current','A']};
+const QCHIPS={O:['12','15','9','5'],R:['100','220','470','1k','2.2k','4.7k','10k'],V:['1.5','3','5','9','12','24'],I:['1m','5m','10m','20m','100m']};
+const QINFO={O:['Output limit ±','V'],R:['Resistance','Ω'],V:['Voltage','V'],I:['Current','A']};
 function renderQuick(){
   const box=$('qedit');
   const c=comps.find(x=>x.id===sel);
@@ -1543,7 +1729,7 @@ function qeApply(raw,final){
   const c=comps.find(x=>x.id===sel);
   if(!c||c.t==='W'||c.t==='S'||c.t==='M')return;
   const v=parseVal(raw);
-  const bad=v===null||(c.t==='R'&&v<=0);
+  const bad=v===null||((c.t==='R'||c.t==='O')&&v<=0);
   const f=$('qfield'),h=$('qhint');
   if(f)f.classList.toggle('bad',bad&&!!String(raw).trim());
   if(bad){
@@ -1572,7 +1758,7 @@ $('qedit').addEventListener('click',e=>{
 function rotateCircuit(turns){
   if(!comps.length&&!grounds.size){infoMsg='Nothing to rotate yet.';draw();return}
   const pts=[];
-  comps.forEach(c=>{pts.push(c.a,c.b)});
+  comps.forEach(c=>{pts.push(c.a,c.b);if(c.t==='O'){const P=opPins(c);pts.push(P.inv,P.non)}});
   grounds.forEach(g=>pts.push(g));
   const xy=pts.map(k=>k.split(',').map(Number));
   const minX=Math.min(...xy.map(q=>q[0])),maxX=Math.max(...xy.map(q=>q[0]));
@@ -1623,15 +1809,47 @@ $('swpanel').addEventListener('click',e=>{
 });
 
 
+/* ---------- Op-amp gain card ---------- */
+function renderGain(){
+  const box=$('gain-card');
+  const ops=(running&&result)?result.branches.filter(b=>b.t==='O'):[];
+  if(!ops.length){box.style.display='none';box.innerHTML='';return}
+  box.style.display='';
+  box.innerHTML='<h2>Op-Amp Gain</h2>'+ops.map(b=>{
+    const g=b.gain;
+    let h=`<div style="margin-top:10px"><strong>${esc(b.id)}</strong> · ${g?esc(g.kind):'Op-amp'}${b.state?' · <span style="color:var(--err)">SATURATED at '+(b.state>0?'+':'−')+fmt(b.lim,'V')+'</span>':''}</div>`;
+    if(!g){h+=`<div class="mut">Output = ${fmt(b.dv,'V')}. Gain is shown for the follower, inverting, summing and non-inverting circuits.</div>`;return h}
+    if(g.ideal!==null&&g.ideal!==undefined)h+=`<div>Ideal gain: ${esc(g.formula)} = <strong>${gfmt(g.ideal)}</strong></div>`;
+    else h+=`<div class="mut">${esc(g.formula)}</div>`;
+    if(g.inputs)h+=g.inputs.map(q=>`<div>${esc(q.id)}: gain −Rf/${esc(q.id)} = −${fmt(g.Rf,'Ω')} / ${fmt(q.R,'Ω')} = <strong>${gfmt(q.gain)}</strong> (input ${fmt(q.vin,'V')})</div>`).join('');
+    if(g.measured!==null&&g.measured!==undefined)h+=`<div>Measured: Vout / Vin = ${fmt(g.vout,'V')} / ${fmt(g.vin,'V')} = <strong>${gfmt(g.measured)}</strong></div>`;
+    else h+=`<div>Output voltage: <strong>${fmt(g.vout,'V')}</strong></div>`;
+    if(g.vin!==undefined&&Math.abs(g.vin)>1e-12){
+      const sg=v=>v>1e-12?'positive':v<-1e-12?'negative':'zero';
+      if(g.kind==='Inverting amplifier')
+        h+=`<div class="mut" style="font-size:12.5px;margin-top:4px">Inverting: the output has the <strong>opposite sign</strong> to the input. Vin = ${fmt(g.vin,'V')} (${sg(g.vin)}) gives Vout = ${fmt(g.vout,'V')} (${sg(g.vout)}).${g.vin<0?' The input is negative here (check that the + end of the source is on the resistor side), so the output is positive.':''}</div>`;
+      else if(g.kind==='Non-inverting amplifier'||g.kind==='Voltage follower')
+        h+=`<div class="mut" style="font-size:12.5px;margin-top:4px">The output has the <strong>same sign</strong> as the input: Vin = ${fmt(g.vin,'V')} gives Vout = ${fmt(g.vout,'V')}.</div>`;
+    }
+    if(b.state)h+=`<div class="mut" style="font-size:12px">The output is stuck at its limit, so the measured gain is lower than the ideal gain.</div>`;
+    return h;
+  }).join('');
+}
+
 /* ---------- Check my answer: compare a hand calculation with the simulator ---------- */
 const chk={q:'',val:'',unit:'',msg:'',cls:'',ref:null};
-const CHK_UNITS={V:[['V',1],['mV',1e-3],['kV',1e3]],A:[['mA',1e-3],['A',1],['µA',1e-6]]};
+const CHK_UNITS={V:[['V',1],['mV',1e-3],['kV',1e3]],A:[['mA',1e-3],['A',1],['µA',1e-6]],G:[['×',1]]};
 function chkQuantities(){
   const q=[];
   if(!result)return q;
   result.nodes.forEach(n=>q.push({key:'n:'+n.name,label:n.name+' voltage',kind:'V',val:n.v,signed:true}));
   result.branches.forEach(b=>{
     if(b.t==='W')return;
+    if(b.t==='O'){
+      q.push({key:'v:'+b.id,label:b.id+' output voltage',kind:'V',val:b.dv,signed:true});
+      if(b.gain){const gv=b.gain.measured!==null&&b.gain.measured!==undefined?b.gain.measured:b.gain.ideal;if(gv!==null&&gv!==undefined)q.push({key:'g:'+b.id,label:b.id+' gain (Vout / Vin)',kind:'G',val:gv,signed:true})}
+      return;
+    }
     if(b.t==='M'){if(isFinite(b.dv))q.push({key:'v:'+b.id,label:b.id+' reading (voltage)',kind:'V',val:b.dv,signed:true});return}
     q.push({key:'i:'+b.id,label:b.id+' current',kind:'A',val:Math.abs(b.i)});
     if(b.t==='R'||b.t==='I'||b.t==='V')q.push({key:'v:'+b.id,label:b.id+' voltage across it',kind:'V',val:Math.abs(b.dv)});
@@ -1649,7 +1867,7 @@ function renderCheck(){
   const cur=qs.find(x=>x.key===chk.q);
   if(chk.msg&&chk.ref!==null&&Math.abs(cur.val-chk.ref)>1e-12){chk.msg='';chk.cls=''}   // circuit changed
   const units=CHK_UNITS[cur.kind];
-  if(!units.some(u=>u[0]===chk.unit))chk.unit=cur.kind==='A'?'mA':'V';
+  if(!units.some(u=>u[0]===chk.unit))chk.unit=cur.kind==='A'?'mA':cur.kind==='G'?'×':'V';
   box.innerHTML='<h2>Check My Answer</h2>'+
     `<div class="chkrow"><select id="chk-q" aria-label="What did you calculate?">${qs.map(x=>`<option value="${esc(x.key)}"${x.key===chk.q?' selected':''}>${esc(x.label)}</option>`).join('')}</select></div>`+
     `<div class="chkrow"><input id="chk-val" type="text" inputmode="decimal" autocomplete="off" placeholder="Your answer" aria-label="Your hand-calculated answer" value="${esc(chk.val)}">`+
@@ -1668,9 +1886,10 @@ $('check-card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==
 $('check-card').addEventListener('click',e=>{
   const cur=chkCurrent();if(!cur)return;
   const factor=(CHK_UNITS[cur.kind].find(u=>u[0]===chk.unit)||[0,1])[1];
-  const base=cur.kind==='A'?'A':'V';
+  const base=cur.kind==='A'?'A':cur.kind==='G'?'G':'V';
+  const F=(v)=>base==='G'?gfmt(v):fmt(v,base);
   if(e.target.id==='chk-show'){
-    chk.msg=`Simulator: ${cur.label} = ${fmt(cur.val,base)}`;chk.cls='info';chk.ref=cur.val;renderCheck();
+    chk.msg=`Simulator: ${cur.label} = ${F(cur.val)}`;chk.cls='info';chk.ref=cur.val;renderCheck();
   }else if(e.target.id==='chk-go'){
     const raw=String(chk.val).trim().replace(',','.');
     if(!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(raw)){
@@ -1679,11 +1898,104 @@ $('check-card').addEventListener('click',e=>{
     const mine=parseFloat(raw)*factor;
     const a=cur.signed?mine:Math.abs(mine);
     const tol=Math.max(0.01*Math.abs(cur.val),base==='A'?1e-9:1e-6);
-    if(Math.abs(a-cur.val)<=tol){chk.msg=`✔ Correct! ${cur.label} = ${fmt(cur.val,base)}`;chk.cls='ok'}
-    else{chk.msg=`✘ Not correct. You typed ${fmt(mine,base)}, your answer is too ${a>cur.val?'high':'low'}. Check your hand calculation and try again.`;chk.cls='bad'}
+    if(Math.abs(a-cur.val)<=tol){chk.msg=`✔ Correct! ${cur.label} = ${F(cur.val)}`;chk.cls='ok'}
+    else{chk.msg=`✘ Not correct. You typed ${F(mine)}, your answer is too ${a>cur.val?'high':'low'}. Check your hand calculation and try again.`;chk.cls='bad'}
     chk.ref=cur.val;renderCheck();
   }
 });
+
+
+/* ---------- Week 3: ideal op-amp lab circuits (output limited to +/-12 V, DC inputs) ---------- */
+/* Every builder returns {comps, grounds}. U1 is the op-amp, M1 a voltmeter on its output. */
+function opDivider(tapIdx){      // 12 V divider 6k, 3k, 1k, 1k, 1k with a voltage follower on one tap
+  const tx=[3,5,7,9][tapIdx],ax=tx+3;
+  return {comps:[
+    {id:'V1',t:'V',a:'0,1',b:'0,7',v:12},{id:'W1',t:'W',a:'0,1',b:'1,1',v:0},
+    {id:'R1',t:'R',a:'1,1',b:'3,1',v:6000},{id:'R2',t:'R',a:'3,1',b:'5,1',v:3000},
+    {id:'R3',t:'R',a:'5,1',b:'7,1',v:1000},{id:'R4',t:'R',a:'7,1',b:'9,1',v:1000},
+    {id:'R5',t:'R',a:'9,1',b:'11,1',v:1000},
+    {id:'W2',t:'W',a:'11,1',b:'13,1',v:0},{id:'W3',t:'W',a:'13,1',b:'13,7',v:0},{id:'W4',t:'W',a:'0,7',b:'13,7',v:0},
+    {id:'W5',t:'W',a:`${tx},1`,b:`${tx},2`,v:0},{id:'W6',t:'W',a:`${tx},2`,b:`${ax},2`,v:0},
+    {id:'W7',t:'W',a:`${ax},2`,b:`${ax},3`,v:0},
+    {id:'U1',t:'O',a:`${ax},4`,b:`${ax-3},4`,v:12},
+    {id:'W8',t:'W',a:`${ax},5`,b:`${ax-3},5`,v:0},{id:'W9',t:'W',a:`${ax-3},5`,b:`${ax-3},4`,v:0},
+    {id:'M1',t:'M',a:`${ax-3},5`,b:`${ax-3},7`,v:0}
+  ],grounds:['0,7']};
+}
+function opInverting(vin,rin,rf){
+  return {comps:[
+    {id:'V1',t:'V',a:'0,3',b:'0,7',v:vin},{id:'W1',t:'W',a:'0,3',b:'1,3',v:0},
+    {id:'R1',t:'R',a:'1,3',b:'4,3',v:rin},
+    {id:'U1',t:'O',a:'4,4',b:'7,4',v:12},
+    {id:'W2',t:'W',a:'4,5',b:'4,7',v:0},{id:'W3',t:'W',a:'4,3',b:'4,2',v:0},
+    {id:'R2',t:'R',a:'4,2',b:'7,2',v:rf},{id:'W4',t:'W',a:'7,2',b:'7,4',v:0},
+    {id:'W5',t:'W',a:'7,4',b:'9,4',v:0},{id:'M1',t:'M',a:'9,4',b:'9,7',v:0},
+    {id:'W6',t:'W',a:'0,7',b:'9,7',v:0}
+  ],grounds:['0,7']};
+}
+function opNonInverting(vin,rg,rf){
+  return {comps:[
+    {id:'V1',t:'V',a:'11,3',b:'11,7',v:vin},{id:'W1',t:'W',a:'11,3',b:'8,3',v:0},
+    {id:'U1',t:'O',a:'8,4',b:'5,4',v:12},
+    {id:'R1',t:'R',a:'8,5',b:'8,7',v:rg},{id:'R2',t:'R',a:'5,5',b:'8,5',v:rf},
+    {id:'W2',t:'W',a:'5,4',b:'5,5',v:0},{id:'W3',t:'W',a:'5,4',b:'3,4',v:0},
+    {id:'M1',t:'M',a:'3,4',b:'3,7',v:0},{id:'W4',t:'W',a:'1,7',b:'11,7',v:0}
+  ],grounds:['11,7']};
+}
+function opSumming(v1,v2,rf){
+  return {comps:[
+    {id:'V1',t:'V',a:'0,2',b:'0,7',v:v1},{id:'W1',t:'W',a:'0,2',b:'1,2',v:0},
+    {id:'R1',t:'R',a:'1,2',b:'4,2',v:1000},
+    {id:'V2',t:'V',a:'1,3',b:'1,7',v:v2},{id:'R2',t:'R',a:'1,3',b:'4,3',v:1000},
+    {id:'W2',t:'W',a:'4,3',b:'4,0',v:0},{id:'R3',t:'R',a:'4,0',b:'7,0',v:rf},
+    {id:'W3',t:'W',a:'7,0',b:'7,4',v:0},
+    {id:'U1',t:'O',a:'4,4',b:'7,4',v:12},{id:'W4',t:'W',a:'4,5',b:'4,7',v:0},
+    {id:'W5',t:'W',a:'7,4',b:'9,4',v:0},{id:'M1',t:'M',a:'9,4',b:'9,7',v:0},
+    {id:'W6',t:'W',a:'0,7',b:'9,7',v:0}
+  ],grounds:['0,7']};
+}
+function opDifference(v1,v2){    // v1 -> + input through 470/470 divider, v2 -> - input through 1k, Rf = 1k
+  return {comps:[
+    {id:'V2',t:'V',a:'0,3',b:'0,7',v:v2},{id:'W1',t:'W',a:'0,3',b:'1,3',v:0},
+    {id:'R1',t:'R',a:'1,3',b:'4,3',v:1000},{id:'W2',t:'W',a:'4,3',b:'4,1',v:0},
+    {id:'R2',t:'R',a:'4,1',b:'7,1',v:1000},{id:'W3',t:'W',a:'7,1',b:'7,4',v:0},
+    {id:'U1',t:'O',a:'4,4',b:'7,4',v:12},
+    {id:'V1',t:'V',a:'1,5',b:'1,7',v:v1},{id:'R3',t:'R',a:'1,5',b:'3,5',v:470},
+    {id:'W4',t:'W',a:'3,5',b:'4,5',v:0},{id:'R4',t:'R',a:'4,5',b:'4,7',v:470},
+    {id:'W5',t:'W',a:'7,4',b:'9,4',v:0},{id:'M1',t:'M',a:'9,4',b:'9,7',v:0},
+    {id:'W6',t:'W',a:'0,7',b:'9,7',v:0}
+  ],grounds:['0,7']};
+}
+PRESETS.opfollow6=opDivider(0);
+PRESETS.opfollow3=opDivider(1);
+PRESETS.opfollow2=opDivider(2);
+PRESETS.opfollow1=opDivider(3);
+PRESETS.opinv=opInverting(1,1000,5000);
+PRESETS.opnoninv=opNonInverting(3,1000,2000);
+PRESETS.opsum=opSumming(9,1,1000);
+PRESETS.opdiff=opDifference(9,3);
+
+(()=>{
+  const wrap=f=>()=>{const q=f();return {cs:q.comps,gs:q.grounds}};
+  SELFTESTS.push(
+   {n:'11. Op-amp follower, tap 1 of the 12 V divider',hc:'6k+3k+1k+1k+1k = 12k, I = 1 mA; tap after 6k = 12 − 6 = 6 V; follower output = 6 V',build:wrap(()=>opDivider(0)),chk:[['U1','vs',6]]},
+   {n:'12. Op-amp follower, tap 2',hc:'tap after 6k + 3k = 12 − 9 = 3 V; output = 3 V',build:wrap(()=>opDivider(1)),chk:[['U1','vs',3]]},
+   {n:'13. Op-amp follower, tap 3',hc:'tap after 6k + 3k + 1k = 12 − 10 = 2 V; output = 2 V',build:wrap(()=>opDivider(2)),chk:[['U1','vs',2]]},
+   {n:'14. Op-amp follower, tap 4',hc:'tap after 6k + 3k + 1k + 1k = 12 − 11 = 1 V; output = 1 V',build:wrap(()=>opDivider(3)),chk:[['U1','vs',1]]},
+   {n:'15. Inverting, Rin = 1k, Rf = 1k',hc:'Vout = −(Rf/Rin)·Vin = −(1k/1k)·1 V = −1 V',build:wrap(()=>opInverting(1,1000,1000)),chk:[['U1','vs',-1]]},
+   {n:'16. Inverting, Rf = 5k',hc:'Vout = −(5k/1k)·1 V = −5 V',build:wrap(()=>opInverting(1,1000,5000)),chk:[['U1','vs',-5]]},
+   {n:'17. Inverting, Rf = 10k',hc:'Vout = −(10k/1k)·1 V = −10 V',build:wrap(()=>opInverting(1,1000,10000)),chk:[['U1','vs',-10]]},
+   {n:'18. Non-inverting, Rg = 1k, Rf = 1k',hc:'Vout = (1 + Rf/Rg)·Vin = (1 + 1)·3 V = 6 V',build:wrap(()=>opNonInverting(3,1000,1000)),chk:[['U1','vs',6]]},
+   {n:'19. Non-inverting, Rf = 2k',hc:'Vout = (1 + 2k/1k)·3 V = 9 V',build:wrap(()=>opNonInverting(3,1000,2000)),chk:[['U1','vs',9]]},
+   {n:'20. Non-inverting, Rf = 3k',hc:'Vout = (1 + 3k/1k)·3 V = 12 V (exactly at the limit, not saturated)',build:wrap(()=>opNonInverting(3,1000,3000)),chk:[['U1','vs',12]]},
+   {n:'21. Summing, 9 V and 1 V',hc:'Vout = −Rf·(9 V/1k + 1 V/1k) = −1k·10 mA = −10 V',build:wrap(()=>opSumming(9,1,1000)),chk:[['U1','vs',-10]]},
+   {n:'22. Summing, 9 V and 4 V (saturates)',hc:'Ideal result −Rf·(9 + 4)/1k = −13 V is beyond the limit, so the output stops at −12 V',build:wrap(()=>opSumming(9,4,1000)),chk:[['U1','vs',-12]]},
+   {n:'23. Difference, 9 V and 3 V',hc:'V(+) = 9·470/(470+470) = 4.5 V; Vout = 4.5·(1 + 1k/1k) − 3·(1k/1k) = 9 − 3 = 6 V',build:wrap(()=>opDifference(9,3)),chk:[['U1','vs',6]]}
+  );
+  ERRTESTS.push(
+   {n:'Op-amp input not wired',build:wrap(()=>{const q=opInverting(1,1000,5000);q.comps=q.comps.filter(c=>c.id!=='W2');return q}),expect:'Op-amp U1'}
+  );
+})();
 
 /* ---------- 4. Interaction & Events (Click + Drag-to-Dot Snap) ---------- */
 let drag=null,suppressNextClick=false;
@@ -1831,8 +2143,26 @@ $('svg').addEventListener('click',e=>{
     pushUndo();
     grounds.has(p)?grounds.delete(p):grounds.add(p);
     recompute();
-  }else if('VIRWSAM'.includes(tool)&&tool.length===1&&p){
+  }else if('VIRWSAMO'.includes(tool)&&tool.length===1&&p){
     if(!pending){pending=p;draw()}
+    else if(tool==='O'&&pending!==p){
+      // keep the amplifier straight: snap the output onto the dominant axis
+      const [ax,ay]=pending.split(',').map(Number),[px_,py_]=p.split(',').map(Number);
+      let bx=px_,by=py_;
+      if(Math.abs(px_-ax)>=Math.abs(py_-ay))by=ay;else bx=ax;
+      const len=Math.abs(bx-ax)+Math.abs(by-ay);
+      const tmp={a:pending,b:`${bx},${by}`};
+      const P=opPins(tmp);
+      const inGrid=k=>{const [x,y]=k.split(',').map(Number);return x>=0&&x<COLS&&y>=0&&y<ROWS};
+      if(len<3){infoMsg='An op-amp needs at least 3 squares from the middle of its input side to its output.';pending=null;draw()}
+      else if(!inGrid(P.inv)||!inGrid(P.non)){infoMsg='The two input pins of the op-amp must stay on the grid (one square either side of the first point).';pending=null;draw()}
+      else{
+        pushUndo();
+        comps.push({id:nextId('O'),t:'O',a:pending,b:tmp.b,v:12});
+        sel=null;pending=null;infoMsg='Op-amp placed: wire its three pins (−, +, output).';
+        recompute();
+      }
+    }
     else if(pending!==p){
       pushUndo();
       const n=nextId(tool);
@@ -1946,7 +2276,7 @@ $('props').addEventListener('change',e=>{
     draw();
   }else if(e.target.id==='val'){
     const v=parseVal(e.target.value);
-    if(v===null||(c.t==='R'&&v<=0))infoMsg='Enter a valid number (e.g. 4.7k, 20m); resistance must be > 0.';
+    if(v===null||((c.t==='R'||c.t==='O')&&v<=0))infoMsg='Enter a valid number (e.g. 4.7k, 20m); resistance and the op-amp limit must be > 0.';
     else{pushUndo();c.v=v;infoMsg='';recompute();return}
     draw();
   }else if(e.target.id==='source-rs'&&c.t==='V'){
@@ -2091,6 +2421,7 @@ document.addEventListener('keydown',e=>{
   else if(k==='6'){tool='G';pending=null;draw()}
   else if(k==='8'){tool='A';pending=null;draw()}
   else if(k==='9'){tool='M';pending=null;draw()}
+  else if(k==='7'){tool='O';pending=null;draw()}
   else if(k==='7'||e.key==='Delete'||e.key==='Backspace'){
     if(sel&&tool==='sel'){
       pushUndo();comps=comps.filter(c=>c.id!==sel);sel=null;recompute();
